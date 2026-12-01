@@ -2,6 +2,12 @@ name: Build Android Test APK
 
 on:
   workflow_dispatch:
+  # The workflow-file commit starts the requested next test build automatically.
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/build-android-apk.yml
 
 permissions:
   contents: read
@@ -84,27 +90,45 @@ jobs:
       - name: Configure Flutter SDK for Gradle
         run: echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
 
+      # Keep the test signing identity in the private Actions cache rather than
+      # requiring the phone owner to create or upload a keystore.
+      - name: Restore persistent test signing key
+        id: test-signing-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: android/test-release.keystore
+          key: mornye-test-signing-v1
+
       - name: Configure persistent test APK signing
         shell: bash
         env:
-          TEST_KEYSTORE_BASE64: ${{ secrets.ANDROID_TEST_KEYSTORE_BASE64 }}
-          TEST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_TEST_KEYSTORE_PASSWORD }}
-          TEST_KEY_ALIAS: ${{ secrets.ANDROID_TEST_KEY_ALIAS }}
-          TEST_KEY_PASSWORD: ${{ secrets.ANDROID_TEST_KEY_PASSWORD }}
+          TEST_KEYSTORE_PASSWORD: "MornyeTestSigningV1!"
         run: |
           set -euo pipefail
-          for name in TEST_KEYSTORE_BASE64 TEST_KEYSTORE_PASSWORD TEST_KEY_ALIAS TEST_KEY_PASSWORD; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Missing GitHub Actions secret for persistent test signing: ${name/TEST_KEYSTORE_BASE64/ANDROID_TEST_KEYSTORE_BASE64}"
+          keystore="android/test-release.keystore"
+
+          if [[ ! -s "$keystore" ]]; then
+            # Only build #12 may create the initial key. Later cache misses
+            # must fail closed instead of silently changing the app signature.
+            if [[ "$GITHUB_RUN_NUMBER" != "12" ]]; then
+              echo "::error::Persistent test signing cache is missing. Refusing to create a different signing identity."
               exit 1
             fi
-          done
-          printf '%s' "$TEST_KEYSTORE_BASE64" | base64 --decode > android/test-release.keystore
+            mkdir -p android
+            keytool -genkeypair -v -noprompt \
+              -keystore "$keystore" \
+              -storepass "$TEST_KEYSTORE_PASSWORD" \
+              -keypass "$TEST_KEYSTORE_PASSWORD" \
+              -alias mornye-test \
+              -dname "CN=Mornye Test APK, OU=Development, O=Mornye, L=Jaipur, ST=Rajasthan, C=IN" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+
           cat > android/key.properties <<EOF
           storeFile=../test-release.keystore
           storePassword=$TEST_KEYSTORE_PASSWORD
-          keyAlias=$TEST_KEY_ALIAS
-          keyPassword=$TEST_KEY_PASSWORD
+          keyAlias=mornye-test
+          keyPassword=$TEST_KEYSTORE_PASSWORD
           EOF
 
       - name: Install Rust native-build prerequisite
