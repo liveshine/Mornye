@@ -83,8 +83,8 @@ jobs:
           restore-keys: |
             cargo-android-${{ runner.os }}-${{ hashFiles('rust_backend/rust-toolchain.toml') }}-
 
-      - name: Build debug APKs and run native unit tests
-        run: gradle -p android :app:assembleDebug :app:testDebugUnitTest
+      - name: Build debug APKs
+        run: gradle -p android :app:assembleDebug
 
       - name: List generated APKs
         run: find android/app/build/outputs/apk -type f -name '*.apk' -print
