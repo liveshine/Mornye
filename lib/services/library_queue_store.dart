@@ -1053,6 +1053,7 @@ class LibraryQueueStore {
     QueueLibraryDbQuery request, {
     bool hasCompletenessJoin = false,
     bool albumCompleteness = true,
+    bool filterCreditedArtist = true,
   }) {
     if (request.source == 'on-device') {
       where.add("l.file_path NOT LIKE 'network://%'");
