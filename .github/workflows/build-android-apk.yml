@@ -90,40 +90,18 @@ jobs:
       - name: Configure Flutter SDK for Gradle
         run: echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
 
-      # Keep the test signing identity in the private Actions cache rather than
-      # requiring the phone owner to create or upload a keystore.
-      - name: Restore persistent test signing key
-        id: test-signing-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: android/test-release.keystore
-          key: mornye-test-signing-v1
-
+      # This is a deliberately public signing key for the separate .test package only.
+      # Never use this identity for an official or production Mornye release.
       - name: Configure persistent test APK signing
         shell: bash
         env:
           TEST_KEYSTORE_PASSWORD: "MornyeTestSigningV1!"
         run: |
           set -euo pipefail
-          keystore="android/test-release.keystore"
-
-          if [[ ! -s "$keystore" ]]; then
-            # Only the first successful bootstrap attempt (currently build #14) may create the initial key. Later cache misses
-            # must fail closed instead of silently changing the app signature.
-            if [[ "$GITHUB_RUN_NUMBER" != "14" ]]; then
-              echo "::error::Persistent test signing cache is missing. Refusing to create a different signing identity."
-              exit 1
-            fi
-            mkdir -p android
-            keytool -genkeypair -v -noprompt \
-              -keystore "$keystore" \
-              -storepass "$TEST_KEYSTORE_PASSWORD" \
-              -keypass "$TEST_KEYSTORE_PASSWORD" \
-              -alias mornye-test \
-              -dname "CN=Mornye Test APK, OU=Development, O=Mornye, L=Jaipur, ST=Rajasthan, C=IN" \
-              -keyalg RSA -keysize 2048 -validity 10000
-          fi
-
+          mkdir -p android
+          base64 --decode .github/test-signing/mornye-test-release.keystore.b64 > android/test-release.keystore
+          keytool -list -keystore android/test-release.keystore -storetype PKCS12 \
+            -storepass "$TEST_KEYSTORE_PASSWORD" -alias mornye-test >/dev/null
           cat > android/key.properties <<EOF
           storeFile=../test-release.keystore
           storePassword=$TEST_KEYSTORE_PASSWORD
