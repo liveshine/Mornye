@@ -404,13 +404,19 @@ class LibraryQueueStore {
     }
 
     final search = libraryArtistKey(request.searchQuery);
-    final artists = grouped.values
-        .where((artist) =>
-            search.isEmpty ||
-            (artist['artist_key'] as String).contains(search))
-        .toList()
-      ..sort((a, b) =>
-          (a['artist_key'] as String).compareTo(b['artist_key'] as String));
+    final artists =
+        grouped.values
+            .where(
+              (artist) =>
+                  search.isEmpty ||
+                  (artist['artist_key'] as String).contains(search),
+            )
+            .toList()
+          ..sort(
+            (a, b) => (a['artist_key'] as String).compareTo(
+              b['artist_key'] as String,
+            ),
+          );
     final start = request.offset.clamp(0, artists.length).toInt();
     final end = (start + request.limit).clamp(start, artists.length).toInt();
     return artists.sublist(start, end);

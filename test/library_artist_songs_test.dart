@@ -141,30 +141,24 @@ void main() {
     'a joined legacy artist credit can be opened as either artist',
     () async {
       expect(
-        (
-          await readLibraryArtistSongs(
-            artist: 'Ajay-Atul',
-            includeLocal: true,
-          )
-        ).map((song) => song.id),
+        (await readLibraryArtistSongs(
+          artist: 'Ajay-Atul',
+          includeLocal: true,
+        )).map((song) => song.id),
         contains('dl_d6'),
       );
       expect(
-        (
-          await readLibraryArtistSongs(
-            artist: 'Sonu Nigam',
-            includeLocal: true,
-          )
-        ).map((song) => song.id),
+        (await readLibraryArtistSongs(
+          artist: 'Sonu Nigam',
+          includeLocal: true,
+        )).map((song) => song.id),
         contains('dl_d6'),
       );
       expect(
-        (
-          await readLibraryArtistSongs(
-            artist: 'Ajay-Atul, Sonu Nigam',
-            includeLocal: true,
-          )
-        ).map((song) => song.id),
+        (await readLibraryArtistSongs(
+          artist: 'Ajay-Atul, Sonu Nigam',
+          includeLocal: true,
+        )).map((song) => song.id),
         contains('dl_d6'),
       );
     },

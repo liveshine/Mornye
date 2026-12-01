@@ -584,11 +584,8 @@ class _DownloadedAlbumScreenState extends ConsumerState<DownloadedAlbumScreen>
                         ContextMenuAction(
                           icon: Icons.download_for_offline_outlined,
                           label: toolbar.l10n.albumGapsDownload,
-                          onSelected: () => showAlbumGapFillForAlbum(
-                            context,
-                            ref,
-                            albumGap,
-                          ),
+                          onSelected: () =>
+                              showAlbumGapFillForAlbum(context, ref, albumGap),
                         ),
                       ],
                     transfers,

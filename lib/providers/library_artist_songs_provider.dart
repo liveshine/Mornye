@@ -10,10 +10,9 @@ import 'package:mornye/utils/library_artist_name.dart';
 bool libraryItemCreditsArtist(UnifiedLibraryItem item, String artistKey) {
   // A legacy or cached artist row can still carry a joined name. Treat each
   // member of that credit as an individual requested artist.
-  final requested = splitArtistNames(artistKey)
-      .map(libraryArtistKey)
-      .where((key) => key.isNotEmpty)
-      .toSet();
+  final requested = splitArtistNames(
+    artistKey,
+  ).map(libraryArtistKey).where((key) => key.isNotEmpty).toSet();
   if (requested.isEmpty) {
     final key = libraryArtistKey(artistKey);
     if (key.isNotEmpty) requested.add(key);
@@ -30,8 +29,9 @@ bool libraryItemCreditsArtist(UnifiedLibraryItem item, String artistKey) {
       requested.contains(libraryArtistKey(albumArtist))) {
     return true;
   }
-  return splitArtistNames(item.artistName)
-      .any((name) => requested.contains(libraryArtistKey(name)));
+  return splitArtistNames(
+    item.artistName,
+  ).any((name) => requested.contains(libraryArtistKey(name)));
 }
 
 /// Every Library song of the artist with the given name, by title: the

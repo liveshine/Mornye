@@ -114,10 +114,9 @@ List<Map<String, dynamic>> catalogAlbumCandidates(
     final byNames = splitArtistNames(
       '${result['artists'] ?? result['artist'] ?? ''}',
     ).map(_plain).where((name) => name.isNotEmpty).toSet();
-    final albumNames = splitArtistNames(album.artist)
-        .map(_plain)
-        .where((name) => name.isNotEmpty)
-        .toSet();
+    final albumNames = splitArtistNames(
+      album.artist,
+    ).map(_plain).where((name) => name.isNotEmpty).toSet();
     if (byNames.isNotEmpty &&
         albumNames.isNotEmpty &&
         byNames.intersection(albumNames).isEmpty) {

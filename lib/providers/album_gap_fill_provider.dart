@@ -25,10 +25,7 @@ typedef AlbumGapFinder =
 const _catalogsPerAlbum = 3;
 
 class AlbumGapLookupResult {
-  const AlbumGapLookupResult({
-    required this.catalogsAvailable,
-    this.tracks,
-  });
+  const AlbumGapLookupResult({required this.catalogsAvailable, this.tracks});
 
   final bool catalogsAvailable;
 
@@ -39,8 +36,7 @@ class AlbumGapLookupResult {
 
 /// Looks up one selected incomplete album. The caller supplies the album rows
 /// so this does not scan every album in the Library.
-typedef AlbumGapLookup =
-    Future<AlbumGapLookupResult> Function(AlbumGap album);
+typedef AlbumGapLookup = Future<AlbumGapLookupResult> Function(AlbumGap album);
 
 final albumGapLookupProvider = Provider<AlbumGapLookup>((ref) {
   return (album) async {
