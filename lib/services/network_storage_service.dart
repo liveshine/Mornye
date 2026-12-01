@@ -1521,9 +1521,51 @@ class NetworkStorageService {
         );
       }
       var bytes = read.bytes;
-      final length = int.tryParse(
+      var length = int.tryParse(
         read.headers[HttpHeaders.contentLengthHeader] ?? '',
       );
+      // Some WebDAV servers stream a complete file using chunked encoding
+      // even when a byte range was requested. Ask HEAD for the representation
+      // size so the proxy can translate that full response into a byte range.
+      if (c.protocol == NetworkProtocol.webdav &&
+          request.method == 'GET' &&
+          read.status == HttpStatus.ok &&
+          length == null) {
+        // Use a separate client: the GET response is still open and streaming.
+        final probeClient = _client();
+        try {
+          final head = await _request(
+            probeClient,
+            c,
+            'HEAD',
+            networkTarget(c, route.path),
+          );
+          final size = int.tryParse(
+            head.headers.value(HttpHeaders.contentLengthHeader) ?? '',
+          );
+          final encoding = head.headers.value(
+            HttpHeaders.contentEncodingHeader,
+          );
+          if (head.statusCode == HttpStatus.ok &&
+              (encoding == null || encoding.toLowerCase() == 'identity') &&
+              size != null &&
+              size > 0) {
+            length = size;
+          }
+          await head.drain<void>().timeout(timeout);
+        } catch (_) {
+          // HEAD is optional on some storage providers. Continue streaming
+          // unchanged when the resource size cannot be determined.
+        } finally {
+          probeClient.close(force: true);
+        }
+        if (length != null) {
+          request.response.headers.set(
+            HttpHeaders.contentLengthHeader,
+            '$length',
+          );
+        }
+      }
       if (read.status == HttpStatus.ok && length != null) {
         // AVPlayer refuses every song but MP3 from a server that answers a
         // range request with the whole file, so the proxy cuts the range.
