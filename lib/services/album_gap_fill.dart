@@ -103,7 +103,6 @@ List<Map<String, dynamic>> catalogAlbumCandidates(
   int limit = 2,
 }) {
   final name = _plain(album.name);
-  final artist = _plain(album.artist);
   if (name.isEmpty) return const [];
   final sure = <Map<String, dynamic>>[];
   final maybe = <Map<String, dynamic>>[];
