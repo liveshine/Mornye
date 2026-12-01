@@ -160,6 +160,18 @@ void main() {
       ], _album());
       expect(found, hasLength(1));
     });
+
+    test('matches an album when the catalog names one artist from a joined credit', () {
+      final found = catalogAlbumCandidates([
+        {
+          'id': 'joined-credit',
+          'name': 'Album',
+          'artists': 'Sonu Nigam',
+          'total_tracks': 4,
+        },
+      ], _album(artist: 'Ajay-Atul, Sonu Nigam'));
+      expect(found.map((album) => album['id']), ['joined-credit']);
+    });
   });
 
   group('lookUpAlbumGap', () {
