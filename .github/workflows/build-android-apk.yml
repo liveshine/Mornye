@@ -51,6 +51,8 @@ jobs:
             /usr/local/lib/android/sdk/cmake/3.22.1
             /usr/local/lib/android/sdk/cmake/4.1.2
           key: android-native-toolchain-v2-${{ runner.os }}-ndk-28.2.13676358-30.0.16248370-cmake-3.22.1-4.1.2
+          restore-keys: |
+            android-native-toolchain-${{ runner.os }}-
 
       - name: Install only missing Android SDK components
         shell: bash
