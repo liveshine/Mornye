@@ -46,9 +46,11 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
+            /usr/local/lib/android/sdk/ndk/28.2.13676358
             /usr/local/lib/android/sdk/ndk/30.0.16248370
+            /usr/local/lib/android/sdk/cmake/3.22.1
             /usr/local/lib/android/sdk/cmake/4.1.2
-          key: android-native-toolchain-${{ runner.os }}-ndk-30.0.16248370-cmake-4.1.2
+          key: android-native-toolchain-v2-${{ runner.os }}-ndk-28.2.13676358-30.0.16248370-cmake-3.22.1-4.1.2
 
       - name: Install only missing Android SDK components
         shell: bash
@@ -83,7 +85,7 @@ jobs:
       - name: Install Rust native-build prerequisite
         run: sudo apt-get install -y libclang-dev
 
-      - name: Cache Rust dependencies and build output
+      - name: Cache Rust dependencies and compiled targets
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -91,9 +93,21 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             rust_backend/target
-          key: cargo-android-${{ runner.os }}-${{ hashFiles('rust_backend/rust-toolchain.toml') }}-${{ hashFiles('rust_backend/Cargo.lock') }}
+          # Include Rust source in the key so a cache saved after compiling a
+          # newer revision replaces the previously cached intermediate state.
+          key: cargo-android-${{ runner.os }}-${{ hashFiles('rust_backend/**/*.rs', 'rust_backend/**/*.toml', 'rust_backend/**/*.lock', 'rust_backend/**/*.js', 'rust_backend/**/*.tsv', 'rust_backend/**/*.pem', 'scripts/build_rust_backend.sh') }}
           restore-keys: |
-            cargo-android-${{ runner.os }}-${{ hashFiles('rust_backend/rust-toolchain.toml') }}-
+            cargo-android-${{ runner.os }}-
+
+      - name: Restore generated Android native build outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/app/generated/dolbyDecoder
+            build/app/.cxx
+          key: android-native-outputs-${{ runner.os }}-${{ hashFiles('scripts/build_android_dolby.sh', 'scripts/media3_ac4.patch', 'android/build.gradle.kts', 'android/app/src/main/cpp/**', 'android/app/src/main/cpp/CMakeLists.txt') }}-armv7-ndk30-cmake412-media3111
+          restore-keys: |
+            android-native-outputs-${{ runner.os }}-
 
       # build_android.sh handles the pinned Flutter framework patch,
       # localization generation, Rust/UniFFI, Dolby decoder and APK audit.
