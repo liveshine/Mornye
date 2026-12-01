@@ -51,7 +51,7 @@ val rustAndroidAbis = providers.environmentVariable("MORNYE_RUST_ANDROID_ABIS")
 val supportedRustAndroidAbis = setOf("arm64-v8a", "armeabi-v7a")
 val discordSdkEnabled = providers.environmentVariable("MORNYE_DISCORD_SDK").orElse("1").get() != "0"
 val testPackageSuffix = providers.environmentVariable("MORNYE_TEST_PACKAGE_SUFFIX").orNull
-require(testPackageSuffix == null || testPackageSuffix.matches(Regex("""\\.[A-Za-z][A-Za-z0-9_]*"""))) {
+require(testPackageSuffix == null || testPackageSuffix.matches(Regex("""\.[A-Za-z][A-Za-z0-9_]*"""))) {
     "MORNYE_TEST_PACKAGE_SUFFIX must be a valid application ID suffix, for example .test"
 }
 require(rustAndroidAbis.size == rustAndroidAbis.toSet().size) {
