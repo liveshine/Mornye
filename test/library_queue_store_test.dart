@@ -770,7 +770,6 @@ void main() {
       1,
       artist: 'Headliner, Guest Artist',
       albumArtist: 'Headliner, Guest Artist',
-      total: 2,
     );
     await addHistory(
       'shared-two',
@@ -778,7 +777,6 @@ void main() {
       2,
       artist: 'Headliner, Guest Artist',
       albumArtist: 'Headliner, Guest Artist',
-      total: 2,
     );
     await addHistory(
       'substring-only',
@@ -786,7 +784,6 @@ void main() {
       1,
       artist: 'Guest Artist Extra',
       albumArtist: 'Guest Artist Extra',
-      total: 2,
     );
     await addHistory(
       'substring-only-two',
@@ -794,7 +791,6 @@ void main() {
       2,
       artist: 'Guest Artist Extra',
       albumArtist: 'Guest Artist Extra',
-      total: 2,
     );
 
     final page = await store.albumPage(
