@@ -108,9 +108,9 @@ jobs:
           keystore="android/test-release.keystore"
 
           if [[ ! -s "$keystore" ]]; then
-            # Only build #12 may create the initial key. Later cache misses
+            # Only the first successful bootstrap attempt (currently build #14) may create the initial key. Later cache misses
             # must fail closed instead of silently changing the app signature.
-            if [[ "$GITHUB_RUN_NUMBER" != "12" ]]; then
+            if [[ "$GITHUB_RUN_NUMBER" != "14" ]]; then
               echo "::error::Persistent test signing cache is missing. Refusing to create a different signing identity."
               exit 1
             fi
