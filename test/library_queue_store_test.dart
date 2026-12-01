@@ -762,6 +762,31 @@ void main() {
     },
   );
 
+  test('collaborative credits create separate artist entries', () async {
+    await addHistory(
+      'collab-download',
+      'Collaboration',
+      1,
+      artist: '21 Savage, Metro Boomin',
+    );
+    await addLocal(
+      'collab-local',
+      1,
+      album: 'Local Collaboration',
+      artist: '21 Savage & Metro Boomin',
+    );
+
+    final artists = await store.artistPage(const QueueLibraryDbQuery());
+    final byName = {
+      for (final artist in artists) artist['artist_name']: artist,
+    };
+    expect(byName, contains('21 Savage'));
+    expect(byName, contains('Metro Boomin'));
+    expect(byName, isNot(contains('21 Savage, Metro Boomin')));
+    expect(byName['21 Savage']?['track_count'], 2);
+    expect(byName['Metro Boomin']?['track_count'], 2);
+  });
+
   test(
     'artist pages aggregate visible inventory without loading track models',
     () async {
