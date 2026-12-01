@@ -33,6 +33,115 @@ Future<void> showAlbumGapFill(BuildContext context, WidgetRef ref) async {
   );
 }
 
+/// Looks up only the selected downloaded album, then lets the listener
+/// choose whether to queue its missing songs.
+Future<void> showAlbumGapFillForAlbum(
+  BuildContext context,
+  WidgetRef ref,
+  AlbumGap album,
+) async {
+  final title = context.l10n.albumGapsDownload;
+  final tracks = await showAppBottomSheet<List<Track>>(
+    context: context,
+    useRootNavigator: true,
+    title: title,
+    dialogSize: AppDialogSize.compact,
+    builder: (_) => _SingleAlbumGapFillSheet(album: album),
+  );
+  if (tracks == null || tracks.isEmpty || !context.mounted) return;
+  await queueTracksSkippingDownloaded(
+    context,
+    ref,
+    tracks,
+    matchAlbum: true,
+    artistNameForPicker: album.name,
+  );
+}
+
+class _SingleAlbumGapFillSheet extends ConsumerStatefulWidget {
+  const _SingleAlbumGapFillSheet({required this.album});
+
+  final AlbumGap album;
+
+  @override
+  ConsumerState<_SingleAlbumGapFillSheet> createState() =>
+      _SingleAlbumGapFillSheetState();
+}
+
+class _SingleAlbumGapFillSheetState
+    extends ConsumerState<_SingleAlbumGapFillSheet> {
+  AlbumGapLookupResult? _result;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_search());
+  }
+
+  Future<void> _search() async {
+    try {
+      final result = await ref.read(albumGapLookupProvider)(widget.album);
+      if (!mounted) return;
+      setState(() => _result = result);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final result = _result;
+    final tracks = result?.tracks ?? const <Track>[];
+    final finished = result != null || _error != null;
+    final message = !finished
+        ? l10n.albumGapsSearching(1, 1)
+        : _error != null
+        ? context.friendlyError(_error!)
+        : !result!.catalogsAvailable
+        ? l10n.albumGapsNoCatalog
+        : result.tracks == null
+        ? l10n.albumGapsUnmatched(1)
+        : tracks.isEmpty
+        ? l10n.albumGapsNone
+        : l10n.albumGapsFound(tracks.length, 1);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(message, style: theme.textTheme.bodyLarge),
+          if (!finished) ...[
+            const SizedBox(height: 16),
+            AppProgressIndicator.linear(),
+          ],
+          const SizedBox(height: 24),
+          if (tracks.isNotEmpty) ...[
+            ExpressiveButton(
+              onPressed: () => Navigator.pop(context, tracks),
+              icon: const Icon(Icons.download),
+              child: Text(l10n.albumGapsDownloadCount(tracks.length)),
+            ),
+            const SizedBox(height: 8),
+          ],
+          ExpressiveButton(
+            text: true,
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              finished && tracks.isEmpty ? l10n.dialogDone : l10n.dialogCancel,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _AlbumGapFillSheet extends ConsumerStatefulWidget {
   const _AlbumGapFillSheet();
 
