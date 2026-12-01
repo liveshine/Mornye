@@ -132,4 +132,5 @@ jobs:
           name: Mornye-POCO-C51-ARMv7-test
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
           path: artifacts/apk/Mornye-POCO-C51-ARMv7-test.apk
