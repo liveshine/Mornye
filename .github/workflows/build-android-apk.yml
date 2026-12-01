@@ -12,12 +12,13 @@ concurrency:
 
 jobs:
   build:
-    name: Build Lite Android test APKs
+    name: Build optimized POCO C51 test APK
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       MORNYE_DISCORD_SDK: "0"
-      MORNYE_RUST_ANDROID_ABIS: "arm64-v8a,armeabi-v7a"
+      MORNYE_RUST_ANDROID_ABIS: "armeabi-v7a"
+      MORNYE_TEST_PACKAGE_SUFFIX: ".test"
 
     steps:
       - name: Check out source
@@ -52,18 +53,13 @@ jobs:
             "cmake;4.1.2"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
 
-      - name: Prepare Flutter framework patch
-        run: dart scripts/prepare_flutter_sdk.dart
-
       - name: Get Flutter dependencies
-        run: |
-          flutter pub get
-          dart scripts/gen_l10n.dart
+        run: flutter pub get
 
       - name: Configure Flutter SDK for Gradle
         run: echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
 
-      - name: Install Rust build and media test prerequisites
+      - name: Install Rust build prerequisites
         run: |
           sudo apt-get update
           sudo apt-get install -y libclang-dev ffmpeg
@@ -83,30 +79,23 @@ jobs:
           restore-keys: |
             cargo-android-${{ runner.os }}-${{ hashFiles('rust_backend/rust-toolchain.toml') }}-
 
-      - name: Build debug APKs
-        run: gradle -p android :app:assembleDebug
+      - name: Build optimized ARMv7 release APK
+        run: bash scripts/build_android.sh --lite --target lib/main.dart
 
-      - name: Collect generated APKs
+      - name: Collect the POCO C51 APK
         shell: bash
         run: |
+          apk="build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk"
+          test -s "$apk"
           mkdir -p artifacts/apk
-          mapfile -t apks < <(find build/app/outputs -type f -name '*.apk' -print)
-          if [[ "${#apks[@]}" -eq 0 ]]; then
-            echo "No APK files found under build/app/outputs." >&2
-            find build/app/outputs -maxdepth 5 -type d -print || true
-            exit 1
-          fi
-          for apk in "${apks[@]}"; do
-            cp "$apk" artifacts/apk/
-          done
-          echo "Collected APK files:"
+          cp "$apk" artifacts/apk/Mornye-POCO-C51-ARMv7-test.apk
+          echo "APK size:"
           ls -lh artifacts/apk/
 
-      - name: Upload APK files
+      - name: Upload APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Mornye-Android-Test-APKs
+          name: Mornye-POCO-C51-ARMv7-test
           if-no-files-found: error
           retention-days: 14
-          path: artifacts/apk/*.apk
-
+          path: artifacts/apk/Mornye-POCO-C51-ARMv7-test.apk
