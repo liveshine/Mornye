@@ -763,6 +763,50 @@ void main() {
     },
   );
 
+  test('an artist album list includes collaborative albums and keeps the full downloaded count', () async {
+    await addHistory(
+      'shared-one',
+      'Shared Album',
+      1,
+      artist: 'Headliner, Guest Artist',
+      albumArtist: 'Headliner, Guest Artist',
+      total: 2,
+    );
+    await addHistory(
+      'shared-two',
+      'Shared Album',
+      2,
+      artist: 'Headliner, Guest Artist',
+      albumArtist: 'Headliner, Guest Artist',
+      total: 2,
+    );
+    await addHistory(
+      'substring-only',
+      'Another Album',
+      1,
+      artist: 'Guest Artist Extra',
+      albumArtist: 'Guest Artist Extra',
+      total: 2,
+    );
+    await addHistory(
+      'substring-only-two',
+      'Another Album',
+      2,
+      artist: 'Guest Artist Extra',
+      albumArtist: 'Guest Artist Extra',
+      total: 2,
+    );
+
+    final page = await store.albumPage(
+      const QueueLibraryDbQuery(
+        creditedArtist: 'Guest Artist',
+        includeSingleTrackAlbums: true,
+      ),
+    );
+    expect(page.rows.map((row) => row['album_name']), ['Shared Album']);
+    expect(page.rows.single['track_count'], 2);
+  });
+
   test('collaborative track and album-artist credits create separate artist entries', () async {
     await addHistory(
       'collab-download',
