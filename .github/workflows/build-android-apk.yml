@@ -137,9 +137,7 @@ jobs:
       # build_android.sh handles the pinned Flutter framework patch,
       # localization generation, Rust/UniFFI, Dolby decoder and APK audit.
       - name: Build optimized ARMv7 release APK
-        env:
-          TEST_BUILD_NUMBER: ${{ 100000 + github.run_number }}
-        run: bash scripts/build_android.sh --lite --target lib/main.dart --build-number="$TEST_BUILD_NUMBER"
+        run: bash scripts/build_android.sh --lite --target lib/main.dart --build-number="$((100000 + GITHUB_RUN_NUMBER))"
 
       - name: Collect the POCO C51 APK
         shell: bash
