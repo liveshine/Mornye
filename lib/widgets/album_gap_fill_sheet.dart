@@ -120,6 +120,37 @@ class _SingleAlbumGapFillSheetState
             const SizedBox(height: 16),
             AppProgressIndicator.linear(),
           ],
+          if (tracks.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 260),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: tracks.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final track = tracks[index];
+                  final number = track.trackNumber;
+                  final disc = track.discNumber;
+                  final position = number == null
+                      ? null
+                      : disc != null && disc > 1
+                      ? 'Disc $disc · Track $number'
+                      : 'Track $number';
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      track.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: position == null ? null : Text(position),
+                  );
+                },
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
           if (tracks.isNotEmpty) ...[
             ExpressiveButton(
