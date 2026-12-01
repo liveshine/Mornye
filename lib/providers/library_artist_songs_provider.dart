@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mornye/models/unified_library_item.dart';
 import 'package:mornye/providers/library_song_reads.dart';
 import 'package:mornye/utils/artist_utils.dart';
-import 'package:mornye/utils/library_artist_name.dart';
 
 /// Whether [item] is a song of the artist [artistKey] (a name as the
 /// database compares it): the album artist, or one of the names the song's
@@ -10,7 +9,12 @@ import 'package:mornye/utils/library_artist_name.dart';
 bool libraryItemCreditsArtist(UnifiedLibraryItem item, String artistKey) {
   final albumArtist =
       item.historyItem?.albumArtist ?? item.localItem?.albumArtist;
-  if (libraryAlbumArtistKey(albumArtist, item.artistName) == artistKey) {
+  final albumCredits = splitArtistNames(albumArtist ?? '');
+  if (albumCredits.any((name) => libraryArtistKey(name) == artistKey)) {
+    return true;
+  }
+  if (albumCredits.isEmpty &&
+      libraryArtistKey(albumArtist) == artistKey) {
     return true;
   }
   return splitArtistNames(
