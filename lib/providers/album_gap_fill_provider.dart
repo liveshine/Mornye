@@ -24,10 +24,23 @@ typedef AlbumGapFinder =
 /// The catalogs asked per album, so one no catalog knows costs few requests.
 const _catalogsPerAlbum = 3;
 
-/// Looks up one selected incomplete album and returns only its missing songs.
-/// The caller supplies the album rows so this does not scan every album in
-/// the Library or add catalog-only tracks to the Library.
-typedef AlbumGapLookup = Future<List<Track>?> Function(AlbumGap album);
+class AlbumGapLookupResult {
+  const AlbumGapLookupResult({
+    required this.catalogsAvailable,
+    this.tracks,
+  });
+
+  final bool catalogsAvailable;
+
+  /// Null means no matching album edition was found. An empty list means the
+  /// catalog edition matched and the Library already has every song.
+  final List<Track>? tracks;
+}
+
+/// Looks up one selected incomplete album. The caller supplies the album rows
+/// so this does not scan every album in the Library.
+typedef AlbumGapLookup =
+    Future<AlbumGapLookupResult> Function(AlbumGap album);
 
 final albumGapLookupProvider = Provider<AlbumGapLookup>((ref) {
   return (album) async {
@@ -38,8 +51,10 @@ final albumGapLookupProvider = Provider<AlbumGapLookup>((ref) {
           .getAllMetadataProviders(),
       searchProvider: ref.read(settingsProvider).searchProvider,
     ).take(_catalogsPerAlbum).toList(growable: false);
-    if (catalogs.isEmpty) return null;
-    return lookUpAlbumGap(
+    if (catalogs.isEmpty) {
+      return const AlbumGapLookupResult(catalogsAvailable: false);
+    }
+    final tracks = await lookUpAlbumGap(
       album,
       providers: catalogs,
       search: (providerId, query) => PlatformBridge.customSearchWithExtension(
@@ -49,6 +64,7 @@ final albumGapLookupProvider = Provider<AlbumGapLookup>((ref) {
       ),
       songs: _catalogAlbumSongs,
     );
+    return AlbumGapLookupResult(catalogsAvailable: true, tracks: tracks);
   };
 });
 
