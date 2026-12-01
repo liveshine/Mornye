@@ -95,8 +95,8 @@ List<LibraryBrowseEntry> artistAlbumBrowseEntries(
   required String sort,
 }) {
   String ownerOf(UnifiedLibraryItem item) {
-    final albumArtist = item.historyItem?.albumArtist ??
-        item.localItem?.albumArtist;
+    final albumArtist =
+        item.historyItem?.albumArtist ?? item.localItem?.albumArtist;
     final value = albumArtist?.trim() ?? '';
     return value.isEmpty ? item.artistName.trim() : value;
   }
@@ -171,15 +171,19 @@ List<LibraryBrowseEntry> artistAlbumBrowseEntries(
       break;
     case 'latest':
     case 'added-desc':
-      entries.sort((a, b) =>
-          (b.addedAt?.millisecondsSinceEpoch ?? 0)
-              .compareTo(a.addedAt?.millisecondsSinceEpoch ?? 0));
+      entries.sort(
+        (a, b) => (b.addedAt?.millisecondsSinceEpoch ?? 0).compareTo(
+          a.addedAt?.millisecondsSinceEpoch ?? 0,
+        ),
+      );
       break;
     case 'oldest':
     case 'added-asc':
-      entries.sort((a, b) =>
-          (a.addedAt?.millisecondsSinceEpoch ?? 0)
-              .compareTo(b.addedAt?.millisecondsSinceEpoch ?? 0));
+      entries.sort(
+        (a, b) => (a.addedAt?.millisecondsSinceEpoch ?? 0).compareTo(
+          b.addedAt?.millisecondsSinceEpoch ?? 0,
+        ),
+      );
       break;
     case 'release-newest':
       entries.sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0));

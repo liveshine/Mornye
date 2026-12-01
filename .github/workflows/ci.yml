@@ -153,11 +153,6 @@ jobs:
           flutter pub get
           dart scripts/gen_l10n.dart
 
-      - name: Show formatter output for the changed files
-        run: |
-          dart format lib/providers/library_browse_provider.dart test/library_browse_provider_test.dart test/webdav_chunked_seek_test.dart
-          git diff -- lib/providers/library_browse_provider.dart test/library_browse_provider_test.dart test/webdav_chunked_seek_test.dart
-
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test integration_test scripts/prepare_flutter_sdk.dart scripts/gen_l10n.dart
 

@@ -89,12 +89,6 @@ void main() {
     await rejected.drain<void>();
 
     expect(headCount, 5);
-    expect(ranges, [
-      null,
-      'bytes=10-15',
-      'bytes=20-',
-      'bytes=-4',
-      'bytes=32-',
-    ]);
+    expect(ranges, [null, 'bytes=10-15', 'bytes=20-', 'bytes=-4', 'bytes=32-']);
   });
 }
