@@ -333,87 +333,47 @@ class LibraryQueueStore {
   ) async {
     final parts = <String>[
       '''
-        SELECT artist_name, album_artist, cover_url,
-          NULL AS cover_path, file_path AS sample_file_path
-        FROM history_db.history
+        SELECT sort_album_artist AS artist_key,
+          ${sqlite.libraryArtistLabelSql('h')} AS artist_name,
+          cover_url, NULL AS cover_path, file_path AS sample_file_path
+        FROM history_db.history h
       ''',
       if (request.includeLocal)
         '''
-          SELECT artist_name, album_artist, NULL AS cover_url,
-            cover_path, file_path AS sample_file_path
+          SELECT album_artist_norm AS artist_key,
+            ${sqlite.libraryArtistLabelSql('l')} AS artist_name,
+            NULL AS cover_url, cover_path, file_path AS sample_file_path
           FROM ${LibrarySchema.visibleView} l
           WHERE ${_notShadowedByHistory('l')}
         ''',
     ];
-    final sourceRows = await _db.rawQuery(parts.join(' UNION ALL '));
-    final grouped = <String, Map<String, dynamic>>{};
-
-    bool isGenericArtist(String value) {
-      final normalized = value.trim().toLowerCase();
-      return normalized.isEmpty ||
-          normalized == 'various artists' ||
-          normalized == 'various' ||
-          normalized == 'va';
-    }
-
-    for (final song in sourceRows) {
-      final credits = <String>[];
-      final albumArtist = (song['album_artist'] as String?) ?? '';
-      for (final artist in splitArtistNames(albumArtist)) {
-        if (!isGenericArtist(artist)) credits.add(artist);
-      }
-      for (final artist in splitArtistNames(
-        (song['artist_name'] as String?) ?? '',
-      )) {
-        if (!isGenericArtist(artist)) credits.add(artist);
-      }
-
-      final seenForSong = <String>{};
-      for (final credit in credits) {
-        final name = libraryArtistName(credit);
-        final key = libraryArtistKey(name);
-        if (key.isEmpty || !seenForSong.add(key)) continue;
-        final entry = grouped.putIfAbsent(
-          key,
-          () => {
-            'artist_key': key,
-            'artist_name': name,
-            'cover_url': null,
-            'cover_path': null,
-            'sample_file_path': null,
-            'track_count': 0,
-          },
-        );
-        entry['track_count'] = (entry['track_count'] as int) + 1;
-        final coverUrl = (song['cover_url'] as String?)?.trim();
-        final coverPath = (song['cover_path'] as String?)?.trim();
-        if (coverUrl != null && coverUrl.isNotEmpty) {
-          entry['cover_url'] = coverUrl;
-        }
-        if (coverPath != null && coverPath.isNotEmpty) {
-          entry['cover_path'] = coverPath;
-        }
-        entry['sample_file_path'] ??= song['sample_file_path'];
-      }
-    }
-
     final search = libraryArtistKey(request.searchQuery);
-    final artists =
-        grouped.values
-            .where(
-              (artist) =>
-                  search.isEmpty ||
-                  (artist['artist_key'] as String).contains(search),
-            )
-            .toList()
-          ..sort(
-            (a, b) => (a['artist_key'] as String).compareTo(
-              b['artist_key'] as String,
-            ),
-          );
-    final start = request.offset.clamp(0, artists.length).toInt();
-    final end = (start + request.limit).clamp(start, artists.length).toInt();
-    return artists.sublist(start, end);
+    final rows = await _db.rawQuery(
+      '''
+      SELECT artist_key, MIN(artist_name) AS artist_name,
+        MAX(NULLIF(cover_url, '')) AS cover_url,
+        MAX(NULLIF(cover_path, '')) AS cover_path,
+        MAX(sample_file_path) AS sample_file_path,
+        COUNT(*) AS track_count
+      FROM (${parts.join(' UNION ALL ')})
+      WHERE artist_key != '' ${search.isEmpty ? '' : "AND artist_key LIKE ? ESCAPE '\\'"}
+      GROUP BY artist_key
+      ORDER BY artist_key
+      LIMIT ? OFFSET ?
+    ''',
+      [
+        if (search.isNotEmpty) '%${_escapeLikePattern(search)}%',
+        request.limit,
+        request.offset,
+      ],
+    );
+    return [
+      for (final row in rows)
+        {
+          ...row,
+          'artist_name': libraryArtistName(row['artist_name'] as String?),
+        },
+    ];
   }
 
   /// Genre tags across downloaded and scanned music, one row for each
@@ -810,6 +770,7 @@ class LibraryQueueStore {
         args,
         request,
         hasCompletenessJoin: assessesCompleteness,
+        filterCreditedArtist: false,
       );
       final selectSql =
           '''
@@ -875,6 +836,7 @@ class LibraryQueueStore {
         args,
         request,
         hasCompletenessJoin: assessesCompleteness,
+        filterCreditedArtist: false,
       );
       final selectSql =
           '''
@@ -971,6 +933,7 @@ class LibraryQueueStore {
     QueueLibraryDbQuery request, {
     bool hasCompletenessJoin = false,
     bool albumCompleteness = true,
+    bool filterCreditedArtist = true,
   }) {
     if (request.source == 'on-device') {
       where.add("h.file_path NOT LIKE 'network://%'");
@@ -993,14 +956,14 @@ class LibraryQueueStore {
       );
       args.addAll(tags.map(sqlite.normalizeLookupText));
     }
-    if (request.creditedArtist case final artist?) {
-      final key = libraryArtistKey(artist);
-      where.add(
-        "(h.sort_album_artist = ? OR h.sort_artist LIKE ? ESCAPE '\\')",
+    if (filterCreditedArtist && request.creditedArtist case final artist?) {
+      _appendArtistCreditFilter(
+        where,
+        args,
+        albumArtistColumn: 'h.sort_album_artist',
+        trackArtistColumn: 'h.sort_artist',
+        artist: artist,
       );
-      args
-        ..add(key)
-        ..add('%${_escapeLikePattern(key)}%');
     }
     final query = sqlite.normalizeLookupText(request.searchQuery);
     if (query.isNotEmpty) {
@@ -1048,6 +1011,7 @@ class LibraryQueueStore {
     QueueLibraryDbQuery request, {
     bool hasCompletenessJoin = false,
     bool albumCompleteness = true,
+    bool filterCreditedArtist = true,
   }) {
     if (request.source == 'on-device') {
       where.add("l.file_path NOT LIKE 'network://%'");
@@ -1070,14 +1034,14 @@ class LibraryQueueStore {
       );
       args.addAll(tags.map(sqlite.normalizeLookupText));
     }
-    if (request.creditedArtist case final artist?) {
-      final key = libraryArtistKey(artist);
-      where.add(
-        "(l.album_artist_norm = ? OR l.artist_name_norm LIKE ? ESCAPE '\\')",
+    if (filterCreditedArtist && request.creditedArtist case final artist?) {
+      _appendArtistCreditFilter(
+        where,
+        args,
+        albumArtistColumn: 'l.album_artist_norm',
+        trackArtistColumn: 'l.artist_name_norm',
+        artist: artist,
       );
-      args
-        ..add(key)
-        ..add('%${_escapeLikePattern(key)}%');
     }
     final query = sqlite.normalizeLookupText(request.searchQuery);
     if (query.isNotEmpty) {
@@ -1120,6 +1084,60 @@ class LibraryQueueStore {
           'COALESCE(l.audio_metadata_scan_version, 0) >= $libraryLyricsMetadataScanVersion',
       hasReplayGainExpr: 'l.has_replaygain',
     );
+  }
+
+  /// Match complete artist credits instead of arbitrary substrings.
+  void _appendArtistCreditFilter(
+    List<String> where,
+    List<Object?> args, {
+    required String albumArtistColumn,
+    required String trackArtistColumn,
+    required String artist,
+  }) {
+    final names = splitArtistNames(artist);
+    final keys = (names.isEmpty ? [artist] : names)
+        .map(libraryArtistKey)
+        .where((key) => key.isNotEmpty)
+        .toSet();
+    if (keys.isEmpty) {
+      where.add('0');
+      return;
+    }
+
+    String normalizedCredits(String column) {
+      var expression = "LOWER(COALESCE($column, ''))";
+      for (final separator in [',', ';', '&']) {
+        expression =
+            "REPLACE(REPLACE($expression, ' $separator', '$separator'), '$separator ', '$separator')";
+        expression = "REPLACE($expression, '$separator', ',')";
+      }
+      for (final separator in [
+        ' featuring ',
+        ' featured ',
+        ' feat. ',
+        ' feat ',
+        ' ft. ',
+        ' ft ',
+        ' with ',
+        ' x ',
+      ]) {
+        expression = "REPLACE($expression, '$separator', ',')";
+      }
+      return expression;
+    }
+
+    final albumCredits = normalizedCredits(albumArtistColumn);
+    final trackCredits = normalizedCredits(trackArtistColumn);
+    final matches = <String>[];
+    for (final key in keys) {
+      matches
+        ..add("INSTR(',' || $albumCredits || ',', ',' || ? || ',') > 0")
+        ..add("INSTR(',' || $trackCredits || ',', ',' || ? || ',') > 0");
+      args
+        ..add(key)
+        ..add(key);
+    }
+    where.add('(${matches.join(' OR ')})');
   }
 
   void _appendAlbumCompletenessFilter(
