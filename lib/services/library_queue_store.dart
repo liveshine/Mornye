@@ -998,14 +998,16 @@ class LibraryQueueStore {
       );
       args.addAll(tags.map(sqlite.normalizeLookupText));
     }
-    if (filterCreditedArtist && request.creditedArtist case final artist?) {
-      _appendArtistCreditFilter(
-        where,
-        args,
-        albumArtistColumn: 'h.sort_album_artist',
-        trackArtistColumn: 'h.sort_artist',
-        artist: artist,
-      );
+    if (filterCreditedArtist) {
+      if (request.creditedArtist case final artist?) {
+        _appendArtistCreditFilter(
+          where,
+          args,
+          albumArtistColumn: 'h.sort_album_artist',
+          trackArtistColumn: 'h.sort_artist',
+          artist: artist,
+        );
+      }
     }
     final query = sqlite.normalizeLookupText(request.searchQuery);
     if (query.isNotEmpty) {
@@ -1076,14 +1078,16 @@ class LibraryQueueStore {
       );
       args.addAll(tags.map(sqlite.normalizeLookupText));
     }
-    if (filterCreditedArtist && request.creditedArtist case final artist?) {
-      _appendArtistCreditFilter(
-        where,
-        args,
-        albumArtistColumn: 'l.album_artist_norm',
-        trackArtistColumn: 'l.artist_name_norm',
-        artist: artist,
-      );
+    if (filterCreditedArtist) {
+      if (request.creditedArtist case final artist?) {
+        _appendArtistCreditFilter(
+          where,
+          args,
+          albumArtistColumn: 'l.album_artist_norm',
+          trackArtistColumn: 'l.artist_name_norm',
+          artist: artist,
+        );
+      }
     }
     final query = sqlite.normalizeLookupText(request.searchQuery);
     if (query.isNotEmpty) {
