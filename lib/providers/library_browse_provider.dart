@@ -131,10 +131,15 @@ List<LibraryBrowseEntry> artistAlbumBrowseEntries(
         break;
       }
     }
-    final releaseDate = items
-        .map((item) => item.historyItem?.releaseDate ?? item.localItem?.releaseDate)
-        .whereType<String>()
-        .firstOrNull;
+    String? releaseDate;
+    for (final item in items) {
+      final candidate =
+          item.historyItem?.releaseDate ?? item.localItem?.releaseDate;
+      if (candidate != null && candidate.trim().isNotEmpty) {
+        releaseDate = candidate;
+        break;
+      }
+    }
     final yearText = releaseDate?.trim() ?? '';
     final year = yearText.length >= 4
         ? int.tryParse(yearText.substring(0, 4))
@@ -163,20 +168,25 @@ List<LibraryBrowseEntry> artistAlbumBrowseEntries(
     case 'z-a':
     case 'album-desc':
       entries.sort((a, b) => compareName(b, a));
+      break;
     case 'latest':
     case 'added-desc':
       entries.sort((a, b) =>
           (b.addedAt?.millisecondsSinceEpoch ?? 0)
               .compareTo(a.addedAt?.millisecondsSinceEpoch ?? 0));
+      break;
     case 'oldest':
     case 'added-asc':
       entries.sort((a, b) =>
           (a.addedAt?.millisecondsSinceEpoch ?? 0)
               .compareTo(b.addedAt?.millisecondsSinceEpoch ?? 0));
+      break;
     case 'release-newest':
       entries.sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0));
+      break;
     case 'release-oldest':
       entries.sort((a, b) => (a.year ?? 0).compareTo(b.year ?? 0));
+      break;
     default:
       entries.sort(compareName);
   }

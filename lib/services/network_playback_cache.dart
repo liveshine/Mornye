@@ -192,7 +192,7 @@ class NetworkPlaybackCache {
   /// The complete copy of [source], or null when there is none yet or the
   /// server reports that its file changed.
   Future<String?> lookup(String source) async {
-    if (_unavailable || !_cacheable(source)) return null;
+    if (_unavailable || _clearing || !_cacheable(source)) return null;
     try {
       await _ensureLoaded();
     } catch (_) {
@@ -291,6 +291,7 @@ class NetworkPlaybackCache {
   /// Forgets the copy of [source], as after its file was edited or deleted.
   /// A song still wanted downloads again.
   Future<void> invalidate(String source) async {
+    if (_clearing) return;
     _epochs[source] = (_epochs[source] ?? 0) + 1;
     _failed.remove(source);
     _tooLarge.remove(source);
