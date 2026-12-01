@@ -361,8 +361,13 @@ class LibraryQueueStore {
 
     for (final song in sourceRows) {
       final credits = <String>[];
-      final albumArtist = (song['album_artist'] as String?)?.trim() ?? '';
-      if (!isGenericArtist(albumArtist)) credits.add(albumArtist);
+      // Album-artist tags are often stored as one joined string too
+      // (for example, "21 Savage, Jawan"). Split them just like track
+      // artist credits so the joined value never becomes an artist entry.
+      final albumArtist = (song['album_artist'] as String?) ?? '';
+      for (final artist in splitArtistNames(albumArtist)) {
+        if (!isGenericArtist(artist)) credits.add(artist);
+      }
       for (final artist in splitArtistNames(
         (song['artist_name'] as String?) ?? '',
       )) {
