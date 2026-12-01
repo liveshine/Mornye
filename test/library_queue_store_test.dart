@@ -763,7 +763,9 @@ void main() {
     },
   );
 
-  test('an artist album list includes collaborative albums and keeps the full downloaded count', () async {
+  test(
+    'an artist album list includes collaborative albums and keeps the full downloaded count',
+    () async {
     await addHistory(
       'shared-one',
       'Shared Album',
@@ -801,9 +803,12 @@ void main() {
     );
     expect(page.rows.map((row) => row['album_name']), ['Shared Album']);
     expect(page.rows.single['track_count'], 2);
-  });
+    },
+  );
 
-  test('collaborative track and album-artist credits create separate artist entries', () async {
+  test(
+    'collaborative track and album-artist credits create separate artist entries',
+    () async {
     await addHistory(
       'collab-download',
       'Collaboration',
@@ -834,7 +839,8 @@ void main() {
     expect(byName['21 Savage']?['track_count'], 3);
     expect(byName['Metro Boomin']?['track_count'], 2);
     expect(byName['Jawan']?['track_count'], 1);
-  });
+    },
+  );
 
   test(
     'artist pages aggregate visible inventory without loading track models',
