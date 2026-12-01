@@ -101,7 +101,7 @@ class _SingleAlbumGapFillSheetState
         ? l10n.albumGapsSearching(1, 1)
         : _error != null
         ? context.friendlyError(_error!)
-        : !result!.catalogsAvailable
+        : result == null || !result.catalogsAvailable
         ? l10n.albumGapsNoCatalog
         : result.tracks == null
         ? l10n.albumGapsUnmatched(1)
