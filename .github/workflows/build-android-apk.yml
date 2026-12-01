@@ -86,8 +86,21 @@ jobs:
       - name: Build debug APKs
         run: gradle -p android :app:assembleDebug
 
-      - name: List generated APKs
-        run: find android/app/build/outputs/apk -type f -name '*.apk' -print
+      - name: Collect generated APKs
+        shell: bash
+        run: |
+          mkdir -p artifacts/apk
+          mapfile -t apks < <(find build/app/outputs -type f -name '*.apk' -print)
+          if [[ "${#apks[@]}" -eq 0 ]]; then
+            echo "No APK files found under build/app/outputs." >&2
+            find build/app/outputs -maxdepth 5 -type d -print || true
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            cp "$apk" artifacts/apk/
+          done
+          echo "Collected APK files:"
+          ls -lh artifacts/apk/
 
       - name: Upload APK files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -95,5 +108,5 @@ jobs:
           name: Mornye-Android-Test-APKs
           if-no-files-found: error
           retention-days: 14
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: artifacts/apk/*.apk
 
