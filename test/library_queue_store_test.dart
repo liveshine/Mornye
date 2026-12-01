@@ -766,79 +766,79 @@ void main() {
   test(
     'an artist album list includes collaborative albums and keeps the full downloaded count',
     () async {
-    await addHistory(
-      'shared-one',
-      'Shared Album',
-      1,
-      artist: 'Headliner, Guest Artist',
-      albumArtist: 'Headliner, Guest Artist',
-    );
-    await addHistory(
-      'shared-two',
-      'Shared Album',
-      2,
-      artist: 'Headliner, Guest Artist',
-      albumArtist: 'Headliner, Guest Artist',
-    );
-    await addHistory(
-      'substring-only',
-      'Another Album',
-      1,
-      artist: 'Guest Artist Extra',
-      albumArtist: 'Guest Artist Extra',
-    );
-    await addHistory(
-      'substring-only-two',
-      'Another Album',
-      2,
-      artist: 'Guest Artist Extra',
-      albumArtist: 'Guest Artist Extra',
-    );
+      await addHistory(
+        'shared-one',
+        'Shared Album',
+        1,
+        artist: 'Headliner, Guest Artist',
+        albumArtist: 'Headliner, Guest Artist',
+      );
+      await addHistory(
+        'shared-two',
+        'Shared Album',
+        2,
+        artist: 'Headliner, Guest Artist',
+        albumArtist: 'Headliner, Guest Artist',
+      );
+      await addHistory(
+        'substring-only',
+        'Another Album',
+        1,
+        artist: 'Guest Artist Extra',
+        albumArtist: 'Guest Artist Extra',
+      );
+      await addHistory(
+        'substring-only-two',
+        'Another Album',
+        2,
+        artist: 'Guest Artist Extra',
+        albumArtist: 'Guest Artist Extra',
+      );
 
-    final page = await store.albumPage(
-      const QueueLibraryDbQuery(
-        creditedArtist: 'Guest Artist',
-        includeSingleTrackAlbums: true,
-      ),
-    );
-    expect(page.rows.map((row) => row['album_name']), ['Shared Album']);
-    expect(page.rows.single['track_count'], 2);
+      final page = await store.albumPage(
+        const QueueLibraryDbQuery(
+          creditedArtist: 'Guest Artist',
+          includeSingleTrackAlbums: true,
+        ),
+      );
+      expect(page.rows.map((row) => row['album_name']), ['Shared Album']);
+      expect(page.rows.single['track_count'], 2);
     },
   );
 
   test(
     'collaborative track and album-artist credits create separate artist entries',
     () async {
-    await addHistory(
-      'collab-download',
-      'Collaboration',
-      1,
-      artist: '21 Savage, Metro Boomin',
-    );
-    await addHistory(
-      'album-collab',
-      'Album Collaboration',
-      1,
-      artist: 'Jawan',
-      albumArtist: '21 Savage, Jawan',
-    );
-    await addLocal(
-      'collab-local',
-      1,
-      album: 'Local Collaboration',
-      artist: '21 Savage & Metro Boomin',
-    );
+      await addHistory(
+        'collab-download',
+        'Collaboration',
+        1,
+        artist: '21 Savage, Metro Boomin',
+      );
+      await addHistory(
+        'album-collab',
+        'Album Collaboration',
+        1,
+        artist: 'Jawan',
+        albumArtist: '21 Savage, Jawan',
+      );
+      await addLocal(
+        'collab-local',
+        1,
+        album: 'Local Collaboration',
+        artist: '21 Savage & Metro Boomin',
+      );
 
-    final artists = await store.artistPage(const QueueLibraryDbQuery());
-    final byName = {
-      for (final artist in artists) artist['artist_name']: artist,
-    };
-    expect(byName, containsAll(['21 Savage', 'Metro Boomin', 'Jawan']));
-    expect(byName, isNot(contains('21 Savage, Metro Boomin')));
-    expect(byName, isNot(contains('21 Savage, Jawan')));
-    expect(byName['21 Savage']?['track_count'], 3);
-    expect(byName['Metro Boomin']?['track_count'], 2);
-    expect(byName['Jawan']?['track_count'], 1);
+      final artists = await store.artistPage(const QueueLibraryDbQuery());
+      final byName = {
+        for (final artist in artists) artist['artist_name']: artist,
+      };
+      expect(byName, containsAll(['21 Savage', 'Metro Boomin', 'Jawan']));
+      expect(byName, isNot(contains('21 Savage, Metro Boomin')));
+      expect(byName, isNot(contains('21 Savage, Jawan')));
+      expect(byName['21 Savage']?['track_count'], 3);
+      expect(byName['Metro Boomin']?['track_count'], 2);
+      expect(byName['Jawan']?['track_count'], 1);
     },
   );
 
