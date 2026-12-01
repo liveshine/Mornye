@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mornye/models/unified_library_item.dart';
+import 'package:mornye/providers/library_artist_songs_provider.dart';
 import 'package:mornye/providers/download_history_provider.dart';
 import 'package:mornye/providers/local_library_provider.dart';
 import 'package:mornye/providers/settings_provider.dart';
 import 'package:mornye/services/album_completeness.dart';
 import 'package:mornye/services/library_database.dart';
+import 'package:mornye/services/sqlite_helpers.dart' as sqlite;
 
 typedef LibraryBrowseRequest = ({
   bool artists,
@@ -85,6 +88,101 @@ class LibraryBrowseEntry {
   }
 }
 
+/// Groups the same artist-song rows used by the Songs tab into album cards.
+List<LibraryBrowseEntry> artistAlbumBrowseEntries(
+  List<UnifiedLibraryItem> songs, {
+  required String search,
+  required String sort,
+}) {
+  String ownerOf(UnifiedLibraryItem item) {
+    final albumArtist = item.historyItem?.albumArtist ??
+        item.localItem?.albumArtist;
+    final value = albumArtist?.trim() ?? '';
+    return value.isEmpty ? item.artistName.trim() : value;
+  }
+
+  final groups = <String, List<UnifiedLibraryItem>>{};
+  for (final song in songs) {
+    final album = song.albumName.trim();
+    if (album.isEmpty) continue;
+    final owner = ownerOf(song);
+    final key =
+        '${sqlite.normalizeLookupText(album)}|'
+        '${sqlite.normalizeLookupText(owner)}';
+    groups.putIfAbsent(key, () => []).add(song);
+  }
+
+  final query = sqlite.normalizeLookupText(search);
+  final entries = <LibraryBrowseEntry>[];
+  for (final entry in groups.entries) {
+    final items = entry.value;
+    final first = items.first;
+    final name = first.albumName.trim();
+    final artist = ownerOf(first);
+    if (query.isNotEmpty &&
+        !sqlite.normalizeLookupText('$name $artist').contains(query)) {
+      continue;
+    }
+    String? cover;
+    for (final item in items) {
+      final candidate = item.localCoverPath ?? item.coverUrl;
+      if (candidate != null && candidate.trim().isNotEmpty) {
+        cover = candidate;
+        break;
+      }
+    }
+    final releaseDate = items
+        .map((item) => item.historyItem?.releaseDate ?? item.localItem?.releaseDate)
+        .whereType<String>()
+        .firstOrNull;
+    final yearText = releaseDate?.trim() ?? '';
+    final year = yearText.length >= 4
+        ? int.tryParse(yearText.substring(0, 4))
+        : null;
+    final latest = items
+        .map((item) => item.addedAt)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
+    entries.add(
+      LibraryBrowseEntry(
+        source: first.source.name,
+        key: entry.key,
+        name: name,
+        artist: artist,
+        cover: cover,
+        samplePath: first.filePath,
+        trackCount: items.length,
+        year: year != null && year > 0 && year < 10000 ? year : null,
+        addedAt: latest,
+      ),
+    );
+  }
+
+  int compareName(LibraryBrowseEntry a, LibraryBrowseEntry b) =>
+      a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  switch (sort) {
+    case 'z-a':
+    case 'album-desc':
+      entries.sort((a, b) => compareName(b, a));
+    case 'latest':
+    case 'added-desc':
+      entries.sort((a, b) =>
+          (b.addedAt?.millisecondsSinceEpoch ?? 0)
+              .compareTo(a.addedAt?.millisecondsSinceEpoch ?? 0));
+    case 'oldest':
+    case 'added-asc':
+      entries.sort((a, b) =>
+          (a.addedAt?.millisecondsSinceEpoch ?? 0)
+              .compareTo(b.addedAt?.millisecondsSinceEpoch ?? 0));
+    case 'release-newest':
+      entries.sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0));
+    case 'release-oldest':
+      entries.sort((a, b) => (a.year ?? 0).compareTo(b.year ?? 0));
+    default:
+      entries.sort(compareName);
+  }
+  return entries;
+}
+
 typedef LibraryBrowsePageRequest = ({
   LibraryBrowseRequest browse,
   int offset,
@@ -148,14 +246,40 @@ final libraryBrowsePageLoaderProvider =
             artists: true,
           );
         }
-        final page = await LibraryDatabase.instance.getQueueAlbumPageResult(
-          query,
-        );
-        return LibraryBrowsePage.fromRows(
-          page.rows,
-          artists: false,
-          nextCursor: page.nextCursor,
-        );
+        try {
+          final page = await LibraryDatabase.instance.getQueueAlbumPageResult(
+            query,
+          );
+          return LibraryBrowsePage.fromRows(
+            page.rows,
+            artists: false,
+            nextCursor: page.nextCursor,
+          );
+        } catch (error, stack) {
+          final artist = request.browse.artist;
+          // The artist Songs tab reads from readLibraryArtistSongs. Reuse that
+          // working path if only the aggregate album page fails for this artist.
+          if (artist == null ||
+              artist.trim().isEmpty ||
+              request.browse.completeness != null) {
+            Error.throwWithStackTrace(error, stack);
+          }
+          final songs = await readLibraryArtistSongs(
+            artist: artist,
+            includeLocal: request.includeLocal,
+          );
+          final entries = artistAlbumBrowseEntries(
+            songs,
+            search: request.browse.search,
+            sort: request.browse.sort,
+          );
+          return LibraryBrowsePage(
+            entries
+                .skip(request.offset)
+                .take(request.browse.limit)
+                .toList(growable: false),
+          );
+        }
       },
     );
 

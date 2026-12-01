@@ -165,6 +165,7 @@ class NetworkPlaybackCache {
   String? _root;
   bool _pumping = false;
   bool _unavailable = false;
+  bool _clearing = false;
 
   static Future<Directory> _defaultDirectory() async => Directory(
     p.join((await getApplicationCacheDirectory()).path, 'network_playback'),
@@ -247,7 +248,7 @@ class NetworkPlaybackCache {
   /// Keeps copies of [sources], in order of priority, downloading the ones
   /// missing one at a time. A download of a song no longer listed stops.
   void want(List<String> sources) {
-    if (_unavailable) return;
+    if (_unavailable || _clearing) return;
     final wanted = <String>[];
     for (final source in sources) {
       if (_cacheable(source) && !wanted.contains(source)) wanted.add(source);
@@ -265,7 +266,7 @@ class NetworkPlaybackCache {
   /// Whether [source] has a complete copy within [within]. False at once
   /// when it is not wanted or its download failed recently.
   Future<bool> ready(String source, Duration within) async {
-    if (_unavailable) return false;
+    if (_unavailable || _clearing) return false;
     try {
       await _ensureLoaded();
     } catch (_) {
@@ -282,6 +283,7 @@ class NetworkPlaybackCache {
   /// yet, and its download has not failed recently.
   bool arriving(String source) =>
       !_unavailable &&
+      !_clearing &&
       _wanted.contains(source) &&
       !_entries.containsKey(source) &&
       !_failedRecently(source);
@@ -303,6 +305,53 @@ class NetworkPlaybackCache {
     final entry = _entries[source];
     if (entry != null) await _drop(source, entry);
     unawaited(_pump());
+  }
+
+  /// Deletes every whole-song playback copy and stops pending prefetches.
+  /// Scanned Library metadata and artwork live in separate stores and remain.
+  Future<void> clear() async {
+    if (_unavailable || _clearing) return;
+    _clearing = true;
+    _wanted = const [];
+    final active = _active;
+    if (active != null) {
+      _epochs[active.source] = (_epochs[active.source] ?? 0) + 1;
+      active.cancel();
+    }
+    for (final source in _waiters.keys.toList()) {
+      _complete(source, false);
+    }
+    try {
+      await _ensureLoaded();
+      while (_pumping) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await _saving;
+      final root = _root;
+      if (root == null) return;
+      _entries.clear();
+      _recent.clear();
+      _failed.clear();
+      _tooLarge.clear();
+      _epochs.clear();
+      final directory = Directory(root);
+      if (await directory.exists()) {
+        await for (final entity in directory.list(followLinks: false)) {
+          try {
+            await entity.delete(recursive: true);
+          } on FileSystemException {
+            // A file still held open by the OS will be removed on a later run.
+          }
+        }
+      }
+      await directory.create(recursive: true);
+      _save();
+      await _saving;
+    } catch (error) {
+      _log.w('Could not clear whole-song network cache: $error');
+    } finally {
+      _clearing = false;
+    }
   }
 
   Future<void> _removeHost(String id) async {

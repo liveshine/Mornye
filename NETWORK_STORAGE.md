@@ -35,13 +35,11 @@ random-token loopback proxy handles GET, HEAD and byte ranges. Files stream on
 demand; HTTP seeking depends on the server's range support. Requests have a
 20-second connection/read-inactivity timeout.
 
-While a network song plays, the player downloads the whole files of the next
-two songs in queue order, then the current one, one at a time into the app
-cache (at most 1 GB and 32 files, least recently played first, 256 MB per
-file). A song opens from its copy only once the copy is complete, so the next
-song starts without waiting for the server and gapless playback holds; until
-then it streams. Copies are checked against the server's size and modification
-time or entity tag, and an edit or deletion made in the app drops its copy.
+Ordinary network playback streams the audio from the server through the
+local range proxy. The player does not automatically download complete current
+or upcoming songs into the device cache. Only bounded transport/decoder buffers
+are used while audio is playing. A full audio copy is created only when the user
+explicitly chooses **Save for offline** (or starts a separate download).
 Saved offline copies take priority, and Mornye Link songs are not cached.
 
 Browsing alone does not add anything to the Library. Inside an SMB or WebDAV
@@ -102,11 +100,14 @@ over the folder image. LRC timestamps embedded in the lyrics use the regular
 synchronized lyrics renderer; plain lyrics remain plain text.
 
 Metadata uses 256 KiB range reads through the same proxy for SMB, WebDAV and
-HTTP. Tags at the end of M4A files are reached by seeking past audio data. Each
-read has a 20-second budget and a 16 MiB transfer cap, with bounded memory and
-cover caches. Playback and Lyrics share in-flight reads and cache results for
-five minutes. Large HTTP files require server byte-range support; a tag read
-failure leaves playback available with filename/folder artwork fallbacks.
+HTTP. When a WebDAV server returns a chunked full-file GET without a
+Content-Length, the proxy can use a separate HEAD request to learn the safe
+identity-encoded file size and construct byte-range responses without buffering
+the whole song. Tags at the end of M4A files are reached by seeking past audio
+data. Each metadata read has a 20-second budget and a 16 MiB transfer cap, with
+bounded memory and cover caches. Playback and Lyrics share in-flight reads and
+cache results for five minutes. If the server cannot provide a safe length or
+range, audio still attempts to stream, but metadata/seek support can be limited.
 
 Library songs can be saved for offline playback from their song menu, selection
 toolbar, album, playlist or folder. This copies the original audio file into the

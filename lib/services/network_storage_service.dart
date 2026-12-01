@@ -1521,9 +1521,50 @@ class NetworkStorageService {
         );
       }
       var bytes = read.bytes;
-      final length = int.tryParse(
+      var length = int.tryParse(
         read.headers[HttpHeaders.contentLengthHeader] ?? '',
       );
+      // Some WebDAV servers stream GET responses with chunked encoding even
+      // when they ignore Range. A separate HEAD request can provide the
+      // representation size while the original GET remains open and streaming.
+      if (c.protocol == NetworkProtocol.webdav &&
+          request.method == 'GET' &&
+          read.status == HttpStatus.ok &&
+          length == null) {
+        final probeClient = _client();
+        try {
+          final head = await _request(
+            probeClient,
+            c,
+            'HEAD',
+            networkTarget(c, route.path),
+          );
+          final size = int.tryParse(
+            head.headers.value(HttpHeaders.contentLengthHeader) ?? '',
+          );
+          final encoding = head.headers.value(
+            HttpHeaders.contentEncodingHeader,
+          );
+          if (head.statusCode == HttpStatus.ok &&
+              (encoding == null || encoding.toLowerCase() == 'identity') &&
+              size != null &&
+              size > 0) {
+            length = size;
+          }
+          await head.drain<void>().timeout(timeout);
+        } catch (_) {
+          // HEAD is optional on some WebDAV servers. Keep streaming unchanged
+          // when the representation size cannot be determined safely.
+        } finally {
+          probeClient.close(force: true);
+        }
+        if (length != null) {
+          request.response.headers.set(
+            HttpHeaders.contentLengthHeader,
+            '$length',
+          );
+        }
+      }
       if (read.status == HttpStatus.ok && length != null) {
         // AVPlayer refuses every song but MP3 from a server that answers a
         // range request with the whole file, so the proxy cuts the range.

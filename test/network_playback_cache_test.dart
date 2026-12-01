@@ -380,6 +380,19 @@ void main() {
     expect(await cache().lookup(_a), isNull);
   });
 
+  test('clear removes all previously cached whole songs', () async {
+    final subject = cache()..want([_a]);
+    expect(await subject.ready(_a, _wait), isTrue);
+    final savedPath = (await subject.lookup(_a))!;
+    expect(await File(savedPath).exists(), isTrue);
+
+    await subject.clear();
+
+    expect(await File(savedPath).exists(), isFalse);
+    expect(await subject.lookup(_a), isNull);
+    expect(await files(), ['index.json']);
+  });
+
   test('only plain network songs with a file type are cached', () async {
     const untyped = 'network://nas/Album/no-extension';
     const local = '/music/song.flac';
