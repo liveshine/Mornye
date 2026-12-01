@@ -35,6 +35,8 @@ import 'package:mornye/controllers/local_track_batch_actions.dart';
 import 'package:mornye/controllers/selection_mode_mixin.dart';
 import 'package:mornye/screens/track_metadata_screen.dart';
 import 'package:mornye/services/downloaded_embedded_cover_resolver.dart';
+import 'package:mornye/services/album_gap_fill.dart';
+import 'package:mornye/widgets/album_gap_fill_sheet.dart';
 import 'package:mornye/widgets/collection_scaffold.dart';
 import 'package:mornye/widgets/collection_suggestions_section.dart';
 import 'package:mornye/widgets/album_related_shelves.dart';
@@ -385,6 +387,28 @@ class _DownloadedAlbumScreenState extends ConsumerState<DownloadedAlbumScreen>
     );
   }
 
+  /// A reliable missing-track lookup needs numbered tracks and at
+  /// least one album track-count tag. Without those tags we cannot safely
+  /// tell whether the album is incomplete or which positions are missing.
+  AlbumGap? _albumGapFor(List<DownloadHistoryItem> tracks) {
+    if (tracks.isEmpty) return null;
+    final gap = AlbumGap.fromRows(
+      name: widget.albumName,
+      artist: widget.artistName,
+      rows: [
+        for (final track in tracks)
+          {
+            'disc': track.discNumber ?? 1,
+            'track_number': track.trackNumber,
+            'total_tracks': track.totalTracks,
+            'total_discs': track.totalDiscs,
+          },
+      ],
+    );
+    if (gap.slots.isEmpty || gap.discTotals.isEmpty) return null;
+    return gap;
+  }
+
   String? _resolveAlbumEmbeddedCoverPath(List<DownloadHistoryItem> tracks) {
     if (_embeddedCoverPathResolved &&
         identical(tracks, _embeddedCoverSourceCache)) {
@@ -413,6 +437,7 @@ class _DownloadedAlbumScreenState extends ConsumerState<DownloadedAlbumScreen>
     String qualityLabelMode,
   ) {
     final expandedHeight = calculateExpandedHeight(context);
+    final albumGap = _albumGapFor(tracks);
     final embeddedCoverPath = _resolveAlbumEmbeddedCoverPath(tracks);
     final commonQuality = _getCommonQuality(tracks, qualityLabelMode);
     // Only a found cover changes the header, not the lookup finishing.
@@ -554,6 +579,18 @@ class _DownloadedAlbumScreenState extends ConsumerState<DownloadedAlbumScreen>
                         artist: widget.artistName,
                       ),
                     ),
+                    if (albumGap != null)
+                      [
+                        ContextMenuAction(
+                          icon: Icons.download_for_offline_outlined,
+                          label: toolbar.l10n.albumGapsDownload,
+                          onSelected: () => showAlbumGapFillForAlbum(
+                            context,
+                            ref,
+                            albumGap,
+                          ),
+                        ),
+                      ],
                     transfers,
                   ],
                 ),
@@ -584,16 +621,27 @@ class _DownloadedAlbumScreenState extends ConsumerState<DownloadedAlbumScreen>
           : null,
       moreMenu: tracks.isEmpty
           ? null
-          : () => libraryTrackMenuGroups(
-              context,
-              ref,
-              items: albumItems(),
-              onPlay: () => _playAll(tracks),
-              playlistName: albumPlaylistName(
-                album: widget.albumName,
-                artist: widget.artistName,
+          : () => [
+              ...libraryTrackMenuGroups(
+                context,
+                ref,
+                items: albumItems(),
+                onPlay: () => _playAll(tracks),
+                playlistName: albumPlaylistName(
+                  album: widget.albumName,
+                  artist: widget.artistName,
+                ),
               ),
-            ),
+              if (albumGap != null)
+                [
+                  ContextMenuAction(
+                    icon: Icons.download_for_offline_outlined,
+                    label: context.l10n.albumGapsDownload,
+                    onSelected: () =>
+                        showAlbumGapFillForAlbum(context, ref, albumGap),
+                  ),
+                ],
+            ],
     );
   }
 
