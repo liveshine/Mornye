@@ -406,8 +406,8 @@ class LibraryQueueStore {
         .toList()
       ..sort((a, b) =>
           (a['artist_key'] as String).compareTo(b['artist_key'] as String));
-    final start = request.offset.clamp(0, artists.length);
-    final end = (start + request.limit).clamp(start, artists.length);
+    final start = request.offset.clamp(0, artists.length).toInt();
+    final end = (start + request.limit).clamp(start, artists.length).toInt();
     return artists.sublist(start, end);
   }
 
