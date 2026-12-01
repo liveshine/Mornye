@@ -50,6 +50,10 @@ val rustAndroidAbis = providers.environmentVariable("MORNYE_RUST_ANDROID_ABIS")
     .split(",")
 val supportedRustAndroidAbis = setOf("arm64-v8a", "armeabi-v7a")
 val discordSdkEnabled = providers.environmentVariable("MORNYE_DISCORD_SDK").orElse("1").get() != "0"
+val testPackageSuffix = providers.environmentVariable("MORNYE_TEST_PACKAGE_SUFFIX").orNull
+require(testPackageSuffix == null || testPackageSuffix.matches(Regex("""\\.[A-Za-z][A-Za-z0-9_]*"""))) {
+    "MORNYE_TEST_PACKAGE_SUFFIX must be a valid application ID suffix, for example .test"
+}
 require(rustAndroidAbis.size == rustAndroidAbis.toSet().size) {
     "MORNYE_RUST_ANDROID_ABIS must not contain duplicate ABIs"
 }
@@ -192,6 +196,11 @@ android {
         }
 
         release {
+            // Optional separate package ID for locally/test-built release APKs.
+            // This allows installing a test build alongside the official app.
+            if (!testPackageSuffix.isNullOrBlank()) {
+                applicationIdSuffix = testPackageSuffix
+            }
             // For local builds: use release signing if key.properties exists
             // For CI builds: APK is signed by GitHub Action after build
             signingConfig = if (keystorePropertiesFile.exists()) {
