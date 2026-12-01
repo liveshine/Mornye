@@ -994,13 +994,13 @@ class LibraryQueueStore {
       args.addAll(tags.map(sqlite.normalizeLookupText));
     }
     if (request.creditedArtist case final artist?) {
-      final key = libraryArtistKey(artist);
-      where.add(
-        "(h.sort_album_artist = ? OR h.sort_artist LIKE ? ESCAPE '\\')",
+      _appendArtistCreditFilter(
+        where,
+        args,
+        albumArtistColumn: 'h.sort_album_artist',
+        trackArtistColumn: 'h.sort_artist',
+        artist: artist,
       );
-      args
-        ..add(key)
-        ..add('%${_escapeLikePattern(key)}%');
     }
     final query = sqlite.normalizeLookupText(request.searchQuery);
     if (query.isNotEmpty) {
@@ -1071,13 +1071,13 @@ class LibraryQueueStore {
       args.addAll(tags.map(sqlite.normalizeLookupText));
     }
     if (request.creditedArtist case final artist?) {
-      final key = libraryArtistKey(artist);
-      where.add(
-        "(l.album_artist_norm = ? OR l.artist_name_norm LIKE ? ESCAPE '\\')",
+      _appendArtistCreditFilter(
+        where,
+        args,
+        albumArtistColumn: 'l.album_artist_norm',
+        trackArtistColumn: 'l.artist_name_norm',
+        artist: artist,
       );
-      args
-        ..add(key)
-        ..add('%${_escapeLikePattern(key)}%');
     }
     final query = sqlite.normalizeLookupText(request.searchQuery);
     if (query.isNotEmpty) {
@@ -1120,6 +1120,63 @@ class LibraryQueueStore {
           'COALESCE(l.audio_metadata_scan_version, 0) >= $libraryLyricsMetadataScanVersion',
       hasReplayGainExpr: 'l.has_replaygain',
     );
+  }
+
+  /// Match a full credited name within joined artist tags. Delimiter-aware
+  /// matching prevents a short artist such as "Ana" from matching "Anabel".
+  void _appendArtistCreditFilter(
+    List<String> where,
+    List<Object?> args, {
+    required String albumArtistColumn,
+    required String trackArtistColumn,
+    required String artist,
+  }) {
+    final names = splitArtistNames(artist);
+    final keys = (names.isEmpty ? [artist] : names)
+        .map(libraryArtistKey)
+        .where((key) => key.isNotEmpty)
+        .toSet();
+    if (keys.isEmpty) {
+      where.add('0');
+      return;
+    }
+
+    String normalizedCredits(String column) {
+      var expression = "LOWER(COALESCE($column, ''))";
+      // Normalize optional spaces around the separators used by
+      // splitArtistNames before checking whole comma-delimited tokens.
+      for (final separator in [',', ';', '&']) {
+        expression =
+            "REPLACE(REPLACE($expression, ' $separator', '$separator'), '$separator ', '$separator')";
+        expression = "REPLACE($expression, '$separator', ',')";
+      }
+      for (final separator in [
+        ' featuring ',
+        ' featured ',
+        ' feat. ',
+        ' feat ',
+        ' ft. ',
+        ' ft ',
+        ' with ',
+        ' x ',
+      ]) {
+        expression = "REPLACE($expression, '$separator', ',')";
+      }
+      return expression;
+    }
+
+    final albumCredits = normalizedCredits(albumArtistColumn);
+    final trackCredits = normalizedCredits(trackArtistColumn);
+    final matches = <String>[];
+    for (final key in keys) {
+      matches
+        ..add("INSTR(',' || $albumCredits || ',', ',' || ? || ',') > 0")
+        ..add("INSTR(',' || $trackCredits || ',', ',' || ? || ',') > 0");
+      args
+        ..add(key)
+        ..add(key);
+    }
+    where.add('(${matches.join(' OR ')})');
   }
 
   void _appendAlbumCompletenessFilter(
