@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:mornye/models/track.dart';
+import 'package:mornye/utils/artist_utils.dart';
 
 /// A Library album that misses songs, as its tags tell.
 class AlbumGap {
@@ -111,11 +112,16 @@ List<Map<String, dynamic>> catalogAlbumCandidates(
     final kind = '${result['item_type'] ?? ''}'.toLowerCase();
     if (kind.isNotEmpty && kind != 'album') continue;
     if (_plain(result['name']) != name) continue;
-    final by = _plain(result['artists'] ?? result['artist']);
-    if (artist.isNotEmpty &&
-        by.isNotEmpty &&
-        !by.contains(artist) &&
-        !artist.contains(by)) {
+    final byNames = splitArtistNames(
+      '${result['artists'] ?? result['artist'] ?? ''}',
+    ).map(_plain).where((name) => name.isNotEmpty).toSet();
+    final albumNames = splitArtistNames(album.artist)
+        .map(_plain)
+        .where((name) => name.isNotEmpty)
+        .toSet();
+    if (byNames.isNotEmpty &&
+        albumNames.isNotEmpty &&
+        byNames.intersection(albumNames).isEmpty) {
       continue;
     }
     final songs = _count(result['total_tracks'] ?? result['totalTracks']);
