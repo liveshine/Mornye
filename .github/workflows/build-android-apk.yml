@@ -84,6 +84,29 @@ jobs:
       - name: Configure Flutter SDK for Gradle
         run: echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
 
+      - name: Configure persistent test APK signing
+        shell: bash
+        env:
+          TEST_KEYSTORE_BASE64: ${{ secrets.ANDROID_TEST_KEYSTORE_BASE64 }}
+          TEST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_TEST_KEYSTORE_PASSWORD }}
+          TEST_KEY_ALIAS: ${{ secrets.ANDROID_TEST_KEY_ALIAS }}
+          TEST_KEY_PASSWORD: ${{ secrets.ANDROID_TEST_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in TEST_KEYSTORE_BASE64 TEST_KEYSTORE_PASSWORD TEST_KEY_ALIAS TEST_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing GitHub Actions secret for persistent test signing: ${name/TEST_KEYSTORE_BASE64/ANDROID_TEST_KEYSTORE_BASE64}"
+              exit 1
+            fi
+          done
+          printf '%s' "$TEST_KEYSTORE_BASE64" | base64 --decode > android/test-release.keystore
+          cat > android/key.properties <<EOF
+          storeFile=../test-release.keystore
+          storePassword=$TEST_KEYSTORE_PASSWORD
+          keyAlias=$TEST_KEY_ALIAS
+          keyPassword=$TEST_KEY_PASSWORD
+          EOF
+
       - name: Install Rust native-build prerequisite
         run: sudo apt-get install -y libclang-dev
 
@@ -114,7 +137,9 @@ jobs:
       # build_android.sh handles the pinned Flutter framework patch,
       # localization generation, Rust/UniFFI, Dolby decoder and APK audit.
       - name: Build optimized ARMv7 release APK
-        run: bash scripts/build_android.sh --lite --target lib/main.dart
+        env:
+          TEST_BUILD_NUMBER: ${{ 100000 + github.run_number }}
+        run: bash scripts/build_android.sh --lite --target lib/main.dart --build-number="$TEST_BUILD_NUMBER"
 
       - name: Collect the POCO C51 APK
         shell: bash
