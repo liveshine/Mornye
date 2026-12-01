@@ -810,6 +810,9 @@ class LibraryQueueStore {
         args,
         request,
         hasCompletenessJoin: assessesCompleteness,
+        // The artist decides which albums appear; once an album is in the
+        // result, display the count of all its downloaded tracks.
+        filterCreditedArtist: false,
       );
       final selectSql =
           '''
@@ -875,6 +878,7 @@ class LibraryQueueStore {
         args,
         request,
         hasCompletenessJoin: assessesCompleteness,
+        filterCreditedArtist: false,
       );
       final selectSql =
           '''
@@ -971,6 +975,7 @@ class LibraryQueueStore {
     QueueLibraryDbQuery request, {
     bool hasCompletenessJoin = false,
     bool albumCompleteness = true,
+    bool filterCreditedArtist = true,
   }) {
     if (request.source == 'on-device') {
       where.add("h.file_path NOT LIKE 'network://%'");
@@ -993,7 +998,7 @@ class LibraryQueueStore {
       );
       args.addAll(tags.map(sqlite.normalizeLookupText));
     }
-    if (request.creditedArtist case final artist?) {
+    if (filterCreditedArtist && request.creditedArtist case final artist?) {
       _appendArtistCreditFilter(
         where,
         args,
@@ -1070,7 +1075,7 @@ class LibraryQueueStore {
       );
       args.addAll(tags.map(sqlite.normalizeLookupText));
     }
-    if (request.creditedArtist case final artist?) {
+    if (filterCreditedArtist && request.creditedArtist case final artist?) {
       _appendArtistCreditFilter(
         where,
         args,
