@@ -765,8 +765,8 @@ class Media3EngineDeck extends SwitchingPlaybackDeck {
   void rememberMedia3Format(String location, String? codec) {
     final format = normalizeAudioFormatValue(codec);
     final explicitOpusCodec = codec?.trim().toLowerCase() == 'opus';
-    final needsMedia3 = explicitOpusCodec ||
-        const {'ac3', 'eac3', 'ac4'}.contains(format);
+    final needsMedia3 =
+        explicitOpusCodec || const {'ac3', 'eac3', 'ac4'}.contains(format);
     if (needsMedia3) {
       if (_media3Hints.length >= 128) _media3Hints.clear();
       _media3Hints.add(location);
