@@ -566,27 +566,35 @@ void main() {
       return controller;
     }
 
-    test('network tracks fetch missing lyrics without writing to the source', () async {
-      final requested = <String>[];
-      final saves = <String>[];
-      final controller = controllerFor(
-        (item) async {
-          requested.add(item.title);
-          return '[00:01.00]Network lyrics';
-        },
-        save: (source, _) async => saves.add(source),
-      );
-      await controller.load(
-        _item('network', source: 'network://library/network.flac'),
-      );
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
+    test(
+      'network tracks fetch missing lyrics without writing to the source',
+      () async {
+        final requested = <String>[];
+        final saves = <String>[];
+        var attempt = 0;
+        final controller = controllerFor(
+          (item) async {
+            requested.add(item.title);
+            return ++attempt == 1 ? '' : '[00:01.00]Network lyrics';
+          },
+          save: (source, _) async => saves.add(source),
+        );
+        await controller.load(
+          _item('network', source: 'network://library/network.flac'),
+        );
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+        expect(controller.onlineSearchMissed, isTrue);
 
-      expect(requested, ['network']);
-      expect(controller.lyrics.lines.single.text, 'Network lyrics');
-      expect(controller.onlineLyricsSaveFailed, isFalse);
-      expect(saves, isEmpty);
-    });
+        // A manual retry must also leave the remote file untouched.
+        await controller.searchOnline();
+
+        expect(requested, ['network', 'network']);
+        expect(controller.lyrics.lines.single.text, 'Network lyrics');
+        expect(controller.onlineLyricsSaveFailed, isFalse);
+        expect(saves, isEmpty);
+      },
+    );
 
     test('shows provider lyrics for a file without its own', () async {
       final requested = <String>[];
