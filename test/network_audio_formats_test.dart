@@ -31,11 +31,7 @@ void main() {
     expect(NetworkEntry('Album/cover.jpg', 'cover.jpg').audio, isFalse);
     expect(NetworkEntry('Album/notes.txt', 'notes.txt').audio, isFalse);
     expect(
-      NetworkEntry(
-        'Album/Disc 1',
-        'Disc 1',
-        directory: true,
-      ).audio,
+      NetworkEntry('Album/Disc 1', 'Disc 1', directory: true).audio,
       isFalse,
     );
   });

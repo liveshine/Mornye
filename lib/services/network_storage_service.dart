@@ -1566,8 +1566,7 @@ class NetworkStorageService {
           final identityEncoding =
               (headEncoding == null ||
                   headEncoding.toLowerCase() == 'identity') &&
-              (getEncoding == null ||
-                  getEncoding.toLowerCase() == 'identity');
+              (getEncoding == null || getEncoding.toLowerCase() == 'identity');
           final validatorsMatch =
               (getEtag == null || headEtag == null || getEtag == headEtag) &&
               (getModified == null ||
