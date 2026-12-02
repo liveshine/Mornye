@@ -197,8 +197,9 @@ class PlayerMetadataController extends ChangeNotifier {
       (_item?.title.trim().isNotEmpty ?? false) &&
       (_item?.artist?.trim().isNotEmpty ?? false);
 
-  /// Displays fetched lyrics and embeds them in the original audio file.
-  Future<void> searchOnline() => _searchOnline(save: true);
+  /// Displays fetched lyrics and embeds them only in writable local files.
+  Future<void> searchOnline() =>
+      _searchOnline(save: !(source?.startsWith('network://') ?? false));
 
   Future<void> _searchOnline({required bool save}) async {
     final item = _item;
