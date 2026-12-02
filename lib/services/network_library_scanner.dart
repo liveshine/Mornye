@@ -190,10 +190,8 @@ class NetworkLibraryScanner {
     var reused = 0;
     final pending = <String>[root];
     final visited = <String>{};
-    // Leave room for playback and avoid saturating a small NAS/router.
-    // Keep a small bounded pipeline for network I/O. HTTP/WebDAV are
-    // request-based and benefit from one extra in-flight metadata read;
-    // SMB stays lower to avoid overloading slower NAS implementations.
+    // Leave headroom for playback. HTTP/WebDAV use four in-flight
+    // metadata reads; SMB stays at two to avoid overloading slower NAS devices.
     final concurrency =
         _metadataConcurrency ??
         (connection.protocol == NetworkProtocol.smb ? 2 : 4);

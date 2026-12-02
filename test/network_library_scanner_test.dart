@@ -28,9 +28,7 @@ class _Storage extends NetworkStorageService {
     id: id,
     name: 'NAS',
     protocol: protocol,
-    address: protocol == NetworkProtocol.http
-        ? 'https://nas.test/music/'
-        : 'https://nas.test/music/',
+    address: 'https://nas.test/music/',
     username: 'private-user',
     password: 'private-password',
   );
