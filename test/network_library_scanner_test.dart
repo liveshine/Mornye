@@ -799,40 +799,41 @@ void main() {
   test(
     'HTTP network folders scan recursively without requiring a library import',
     () async {
-      final storage = _Storage(
-        {
-          '': [
-            const NetworkEntry('Album/', 'Album', directory: true),
-            const NetworkEntry('root.flac', 'root.flac'),
-          ],
-          'Album/': [
-            const NetworkEntry('Album/inside.opus', 'inside.opus'),
-          ],
-        },
-        protocol: NetworkProtocol.http,
-      );
+      final storage = _Storage({
+        '': [
+          const NetworkEntry('Album/', 'Album', directory: true),
+          const NetworkEntry('root.flac', 'root.flac'),
+        ],
+        'Album/': [const NetworkEntry('Album/inside.opus', 'inside.opus')],
+      }, protocol: NetworkProtocol.http);
       final reads = <String>[];
-      final scan = await scanner(storage, (source) async {
-        reads.add(source);
-        return {
-          'title': source.endsWith('root.flac') ? 'Root track' : 'Nested track',
-          'artist': 'Network artist',
-        };
-      }).scan(
-        NetworkStorageService.source('nas', ''),
-        checkpoint: () async {},
-        onProgress: (_, _, _) {},
-      );
+      final scan =
+          await scanner(storage, (source) async {
+            reads.add(source);
+            return {
+              'title': source.endsWith('root.flac')
+                  ? 'Root track'
+                  : 'Nested track',
+              'artist': 'Network artist',
+            };
+          }).scan(
+            NetworkStorageService.source('nas', ''),
+            checkpoint: () async {},
+            onProgress: (_, _, _) {},
+          );
 
       final rows = await scan.rows().toList();
       expect(scan.expectedCount, 2);
       expect(scan.errorCount, 0);
       expect(reads, hasLength(2));
+      expect(rows.map((row) => row['trackName']).toSet(), {
+        'Root track',
+        'Nested track',
+      });
       expect(
-        rows.map((row) => row['trackName']).toSet(),
-        {'Root track', 'Nested track'},
+        rows.every((row) => row['artistName'] == 'Network artist'),
+        isTrue,
       );
-      expect(rows.every((row) => row['artistName'] == 'Network artist'), isTrue);
     },
   );
 

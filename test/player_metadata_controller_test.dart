@@ -572,14 +572,11 @@ void main() {
         final requested = <String>[];
         final saves = <String>[];
         var attempt = 0;
-        final controller = controllerFor(
-          (item) async {
-            requested.add(item.title);
-            if (++attempt == 1) return '';
-            return '[00:01.00]Network lyrics';
-          },
-          save: (source, _) async => saves.add(source),
-        );
+        final controller = controllerFor((item) async {
+          requested.add(item.title);
+          if (++attempt == 1) return '';
+          return '[00:01.00]Network lyrics';
+        }, save: (source, _) async => saves.add(source));
         await controller.load(
           _item('network', source: 'network://library/network.flac'),
         );

@@ -198,9 +198,8 @@ class PlayerMetadataController extends ChangeNotifier {
       (_item?.artist?.trim().isNotEmpty ?? false);
 
   /// Displays fetched lyrics and embeds them only in writable local files.
-  Future<void> searchOnline() => _searchOnline(
-    save: !(source?.startsWith('network://') ?? false),
-  );
+  Future<void> searchOnline() =>
+      _searchOnline(save: !(source?.startsWith('network://') ?? false));
 
   Future<void> _searchOnline({required bool save}) async {
     final item = _item;
@@ -565,9 +564,7 @@ class PlayerMetadataController extends ChangeNotifier {
     // Network libraries commonly have no embedded or sidecar lyrics. Fetch
     // a timed provider result in the background so opening the song does not
     // wait for a search and the read-only network file is never rewritten.
-    if (source.startsWith('network://') &&
-        _lyrics.isEmpty &&
-        canSearchOnline) {
+    if (source.startsWith('network://') && _lyrics.isEmpty && canSearchOnline) {
       unawaited(_searchOnline(save: false));
     }
   }
