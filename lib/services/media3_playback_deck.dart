@@ -756,30 +756,44 @@ class Media3EngineDeck extends SwitchingPlaybackDeck {
     required PlaybackDeck Function() createMedia3,
   }) : super(primary: audioplayers, createAlternate: createMedia3);
 
-  final _dolbyHints = <String>{};
-  final _dolbySources = Expando<bool>();
+  final _media3Hints = <String>{};
+  final _media3Sources = Expando<bool>();
 
   /// A stream gateway URL and an Android file descriptor can both lose the
-  /// extension of the song. Use the library codec when it identifies Dolby.
-  void rememberDolbyFormat(String location, String? codec) {
+  /// extension of the song. Use the library codec when it identifies a format
+  /// that needs Mornye's bundled decoder rather than the device decoder.
+  void rememberMedia3Format(String location, String? codec) {
     final format = normalizeAudioFormatValue(codec);
-    if (const {'ac3', 'eac3', 'ac4'}.contains(format)) {
-      if (_dolbyHints.length >= 128) _dolbyHints.clear();
-      _dolbyHints.add(location);
+    final explicitOpusCodec = codec?.trim().toLowerCase() == 'opus';
+    final needsMedia3 = explicitOpusCodec ||
+        const {'ac3', 'eac3', 'ac4'}.contains(format);
+    if (needsMedia3) {
+      if (_media3Hints.length >= 128) _media3Hints.clear();
+      _media3Hints.add(location);
     } else {
-      _dolbyHints.remove(location);
+      _media3Hints.remove(location);
     }
+  }
+
+  bool _hasOpusExtension(String location) {
+    final uri = Uri.tryParse(location);
+    final path = uri != null && uri.hasScheme ? uri.path : location;
+    return path.toLowerCase().endsWith('.opus');
   }
 
   @override
   Future<void> inspectSource(DeckSource source) async {
     // A descriptor number can be reused for a different song on its next load.
-    if (_dolbyHints.remove(source.location)) {
-      _dolbySources[source] = true;
+    if (_media3Hints.remove(source.location)) {
+      _media3Sources[source] = true;
       return;
     }
     if (playbackMedia3Engine.value || source.needsNativeOutput) return;
-    _dolbySources[source] = source.network
+    if (_hasOpusExtension(source.location)) {
+      _media3Sources[source] = true;
+      return;
+    }
+    _media3Sources[source] = source.network
         ? hasRawDolbyExtension(source.location, includeAc3: true)
         : await isDolbyAudioFile(source.location, includeAc3: true);
   }
@@ -797,7 +811,7 @@ class Media3EngineDeck extends SwitchingPlaybackDeck {
   bool wantsAlternate(DeckSource? source) =>
       (playbackMedia3Engine.value ||
           (source != null &&
-              ((_dolbySources[source] ?? false) ||
+              ((_media3Sources[source] ?? false) ||
                   StreamRelay.isLiveAddress(source.location)))) &&
       Media3PlaybackDeck.isAvailable &&
       !(source?.needsNativeOutput ?? false) &&
