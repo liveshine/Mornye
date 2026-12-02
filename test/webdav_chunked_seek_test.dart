@@ -95,7 +95,13 @@ void main() {
     await rejected.drain<void>();
 
     expect(headCount, 5);
-    expect(ranges, [null, 'bytes=10-15', 'bytes=20-', 'bytes=-4', 'bytes=32-']);
+    expect(ranges, [
+      null,
+      'bytes=10-15',
+      'bytes=20-',
+      'bytes=-4',
+      'bytes=32-',
+    ]);
 
     // The file may change between GET and HEAD. Never advertise a partial
     // response using a size from a different representation.
@@ -104,13 +110,16 @@ void main() {
     changed.headers.set(HttpHeaders.rangeHeader, 'bytes=10-15');
     final changedResponse = await changed.close();
     expect(changedResponse.statusCode, HttpStatus.ok);
-    expect(changedResponse.headers.value(HttpHeaders.contentRangeHeader), isNull);
-    expect(changedResponse.headers.value(HttpHeaders.acceptRangesHeader), isNull);
-    expect(changedResponse.contentLength, -1);
     expect(
-      await changedResponse.expand((chunk) => chunk).toList(),
-      data,
+      changedResponse.headers.value(HttpHeaders.contentRangeHeader),
+      isNull,
     );
+    expect(
+      changedResponse.headers.value(HttpHeaders.acceptRangesHeader),
+      isNull,
+    );
+    expect(changedResponse.contentLength, -1);
+    expect(await changedResponse.expand((chunk) => chunk).toList(), data);
     expect(headCount, 6);
   });
 }

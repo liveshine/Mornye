@@ -3110,7 +3110,9 @@ class MusicPlayerHandler extends BaseAudioHandler
           metadata['cover_path'] as String?,
         );
       } catch (error) {
-        _log.w('Network cover unavailable; keeping fallback artwork: $error');
+        _log.w(
+          'Network cover unavailable; keeping fallback artwork: $error',
+        );
       }
       if (!_isCurrentPlayRequest(generation, media)) return;
       final current = mediaItem.value;

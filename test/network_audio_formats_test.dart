@@ -28,14 +28,8 @@ void main() {
   });
 
   test('directories and unrelated files are not treated as music', () {
-    expect(
-      NetworkEntry('Album/cover.jpg', 'cover.jpg').audio,
-      isFalse,
-    );
-    expect(
-      NetworkEntry('Album/notes.txt', 'notes.txt').audio,
-      isFalse,
-    );
+    expect(NetworkEntry('Album/cover.jpg', 'cover.jpg').audio, isFalse);
+    expect(NetworkEntry('Album/notes.txt', 'notes.txt').audio, isFalse);
     expect(
       NetworkEntry(
         'Album/Disc 1',

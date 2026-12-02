@@ -185,7 +185,8 @@ class NetworkEntry {
   final int? modifiedTime;
   final String? etag;
   final SubsonicSong? song;
-  String get extension => song?.format ?? name.split('.').last.toLowerCase();
+  String get extension =>
+      (song?.format ?? name.split('.').last).toLowerCase();
   bool get audio =>
       !directory &&
       (song != null ||
@@ -1554,8 +1555,7 @@ class NetworkStorageService {
           final headEncoding = head.headers.value(
             HttpHeaders.contentEncodingHeader,
           );
-          final getEncoding =
-              read.headers[HttpHeaders.contentEncodingHeader];
+          final getEncoding = read.headers[HttpHeaders.contentEncodingHeader];
           final headEtag = head.headers.value(HttpHeaders.etagHeader);
           final getEtag = read.headers[HttpHeaders.etagHeader];
           final headModified = head.headers.value(
@@ -1570,7 +1570,9 @@ class NetworkStorageService {
               (getEncoding == null ||
                   getEncoding.toLowerCase() == 'identity');
           final validatorsMatch =
-              (getEtag == null || headEtag == null || getEtag == headEtag) &&
+              (getEtag == null ||
+                  headEtag == null ||
+                  getEtag == headEtag) &&
               (getModified == null ||
                   headModified == null ||
                   getModified == headModified);
