@@ -9,33 +9,33 @@ void main() {
 
   for (final protocol in [NetworkProtocol.webdav, NetworkProtocol.http]) {
     test('chunked ${protocol.name} GET can seek using the HEAD size', () async {
-    final data = List<int>.generate(32, (i) => i);
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => server.close(force: true));
-    var headCount = 0;
-    var mismatchHeadEtag = false;
-    final ranges = <String?>[];
-    server.listen((request) async {
-      final response = request.response;
-      response.headers.contentType = ContentType('audio', 'mpeg');
-      if (request.method == 'HEAD') {
-        headCount++;
-        response.headers.set(
-          HttpHeaders.etagHeader,
-          mismatchHeadEtag ? '"v2"' : '"v1"',
-        );
-        response.contentLength = data.length;
-      } else {
-        response.headers.set(HttpHeaders.etagHeader, '"v1"');
-        ranges.add(request.headers.value(HttpHeaders.rangeHeader));
-        // Deliberately ignore Range and do not advertise Content-Length.
-        response.bufferOutput = false;
-        response.headers.chunkedTransferEncoding = true;
-        response.add(data.sublist(0, 8));
-        await response.flush();
-        response.add(data.sublist(8));
-      }
-      await response.close();
+      final data = List<int>.generate(32, (i) => i);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      var headCount = 0;
+      var mismatchHeadEtag = false;
+      final ranges = <String?>[];
+      server.listen((request) async {
+        final response = request.response;
+        response.headers.contentType = ContentType('audio', 'mpeg');
+        if (request.method == 'HEAD') {
+          headCount++;
+          response.headers.set(
+            HttpHeaders.etagHeader,
+            mismatchHeadEtag ? '"v2"' : '"v1"',
+          );
+          response.contentLength = data.length;
+        } else {
+          response.headers.set(HttpHeaders.etagHeader, '"v1"');
+          ranges.add(request.headers.value(HttpHeaders.rangeHeader));
+          // Deliberately ignore Range and do not advertise Content-Length.
+          response.bufferOutput = false;
+          response.headers.chunkedTransferEncoding = true;
+          response.add(data.sublist(0, 8));
+          await response.flush();
+          response.add(data.sublist(8));
+        }
+        await response.close();
     });
 
     final storage = NetworkStorageService(
