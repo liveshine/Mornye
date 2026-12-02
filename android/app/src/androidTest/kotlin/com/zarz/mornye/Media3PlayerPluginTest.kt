@@ -196,6 +196,13 @@ class Media3PlayerPluginTest {
         return (reply["durationMs"] as Number?)?.toLong()
     }
 
+    @Test fun bundledMedia3FfmpegDecoderSupportsOpus() {
+        assertTrue(
+            "The Android Media3 FFmpeg build must include its Opus decoder",
+            FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_OPUS),
+        )
+    }
+
     @Test fun createRepliesWithASessionAndUnknownPlayersFail() {
         assertTrue(create() > 0)
         assertEquals("no_player", call("play", player = "missing").failure().first)
