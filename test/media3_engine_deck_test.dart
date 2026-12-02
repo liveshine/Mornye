@@ -174,6 +174,32 @@ void main() {
     expect(deck.canQueueNextSource, isFalse);
   });
 
+  test('Opus files use the bundled Media3 decoder with the beta switch off', () async {
+    await deck.setFileSource('/music/track.opus');
+    expect(deck.activeDeck, same(media3.single));
+
+    // An Ogg extension alone does not prove that its codec is Opus (it may
+    // contain Vorbis), so ordinary Ogg remains on the platform decoder.
+    await deck.setFileSource('/music/track.ogg');
+    expect(deck.activeDeck, same(audioplayers));
+
+    await deck.setFileSource('/music/track.flac');
+    expect(deck.activeDeck, same(audioplayers));
+  });
+
+  test('Opus codec metadata routes an extensionless stream to Media3', () async {
+    const stream = 'https://example.com/playback/opaque-id';
+    deck.rememberMedia3Format(stream, 'opus');
+    await deck.setNetworkSource(stream);
+    expect(deck.activeDeck, same(media3.single));
+  });
+
+  test('native bit-perfect Opus output stays on audioplayers', () async {
+    await deck.setFileSource('/music/track.opus', preferBitPerfect: true);
+    expect(deck.activeDeck, same(audioplayers));
+    expect(media3, isEmpty);
+  });
+
   test(
     'Dolby uses media3 with its setting off, then yields to ordinary audio',
     () async {
@@ -182,7 +208,7 @@ void main() {
         expect(deck.activeDeck, same(media3.last));
       }
       const stream = 'https://example.com/stream/123';
-      deck.rememberDolbyFormat(stream, 'ec-3');
+      deck.rememberMedia3Format(stream, 'ec-3');
       await deck.setNetworkSource(stream);
       expect(deck.activeDeck, same(media3.last));
       deck.rememberDolbyFormat(stream, 'aac');
