@@ -155,7 +155,7 @@ jobs:
 
       - name: Print network Dart formatting diff
         run: |
-          dart format -w \
+          dart format --output=write \
             lib/services/music_player_service.dart \
             lib/services/network_storage_service.dart \
             test/network_audio_formats_test.dart \
