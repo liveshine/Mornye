@@ -353,10 +353,15 @@ class NetworkLibraryScanner {
               reused++;
             } else if (result.tags?['isVideo'] != true) {
               final tags = result.tags!;
-              if (tags['error'] != null ||
-                  tags['metadataFromFilename'] == true) {
-                throw StateError(
-                  tags['error']?.toString() ?? 'Network tags unavailable',
+              if (tags['error'] != null) {
+                throw StateError(tags['error'].toString());
+              }
+              final metadataFromFilename =
+                  tags['metadataFromFilename'] == true;
+              if (metadataFromFilename) {
+                _log.w(
+                  'Network tags unavailable; indexing filename fallback '
+                  '[$trackSource]',
                 );
               }
               final id = 'network_${sha256.convert(utf8.encode(trackSource))}';
@@ -378,8 +383,11 @@ class NetworkLibraryScanner {
               final row = networkLibraryRow(trackSource, entry, tags)
                 ..['id'] = id
                 ..['coverPath'] = coverPath
-                ..['networkFileVersion'] =
-                    cover != null && cover.isNotEmpty && coverPath == null
+                ..['metadataFromFilename'] = metadataFromFilename
+                // Retry filename-only rows on the next scan so newly
+                // available tags are picked up without forcing a full scan.
+                ..['networkFileVersion'] = metadataFromFilename ||
+                        (cover != null && cover.isNotEmpty && coverPath == null)
                     ? null
                     : next.candidate.version;
               encodedRow = '${jsonEncode(row)}\n';

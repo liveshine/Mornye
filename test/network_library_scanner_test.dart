@@ -930,7 +930,7 @@ void main() {
   );
 
   test(
-    'failed folders and tags report partial results instead of deleting old rows',
+    'failed folders are preserved and filename fallbacks remain playable',
     () async {
       LogBuffer().clear();
       final storage = _Storage({
@@ -951,16 +951,20 @@ void main() {
             checkpoint: () async {},
             onProgress: (_, _, _) {},
           );
-      expect(scan.errorCount, 2);
-      expect(scan.expectedCount, 1);
-      expect((await scan.rows().toList()).single['trackName'], 'Valid');
+      expect(scan.errorCount, 1);
+      expect(scan.expectedCount, 2);
+      final rows = await scan.rows().toList();
+      expect(rows.map((row) => row['trackName']), ['Valid', 'bad']);
+      final fallback = rows.last;
+      expect(fallback['artistName'], 'Unknown Artist');
+      expect(fallback['albumName'], 'Unknown Album');
+      expect(fallback['metadataFromFilename'], isTrue);
+      expect(fallback['networkFileVersion'], isNull);
       final errors = LogBuffer().entries.where(
         (entry) => entry.level == 'ERROR',
       );
-      expect(errors, hasLength(2));
-      expect(errors.any((entry) => entry.message.contains('bad.flac')), isTrue);
-      expect(errors.any((entry) => entry.message.contains('offline/')), isTrue);
-      expect(errors.first.error, contains('Network tags unavailable'));
+      expect(errors, hasLength(1));
+      expect(errors.single.message, contains('offline/'));
     },
   );
 
