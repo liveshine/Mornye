@@ -1533,10 +1533,11 @@ class NetworkStorageService {
       var length = int.tryParse(
         read.headers[HttpHeaders.contentLengthHeader] ?? '',
       );
-      // Some WebDAV servers stream GET responses with chunked encoding even
-      // when they ignore Range. A separate HEAD request can provide the
-      // representation size while the original GET remains open and streaming.
-      if (c.protocol == NetworkProtocol.webdav &&
+      // Some HTTP and WebDAV servers stream GET responses with chunked
+      // encoding even when they ignore Range. A separate HEAD request can
+      // provide the representation size while the original GET stays open.
+      if ((c.protocol == NetworkProtocol.http ||
+              c.protocol == NetworkProtocol.webdav) &&
           request.method == 'GET' &&
           read.status == HttpStatus.ok &&
           length == null) {
