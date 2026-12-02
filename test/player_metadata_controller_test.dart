@@ -566,6 +566,28 @@ void main() {
       return controller;
     }
 
+    test('network tracks fetch missing lyrics without writing to the source', () async {
+      final requested = <String>[];
+      final saves = <String>[];
+      final controller = controllerFor(
+        (item) async {
+          requested.add(item.title);
+          return '[00:01.00]Network lyrics';
+        },
+        save: (source, _) async => saves.add(source),
+      );
+      await controller.load(
+        _item('network', source: 'network://library/network.flac'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(requested, ['network']);
+      expect(controller.lyrics.lines.single.text, 'Network lyrics');
+      expect(controller.onlineLyricsSaveFailed, isFalse);
+      expect(saves, isEmpty);
+    });
+
     test('shows provider lyrics for a file without its own', () async {
       final requested = <String>[];
       final controller = controllerFor((item) async {
