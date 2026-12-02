@@ -190,6 +190,7 @@ class NetworkEntry {
       !directory &&
       (song != null ||
           const {
+            // Keep this list aligned with the native network tag reader.
             'flac',
             'mp3',
             'm4a',
@@ -197,9 +198,14 @@ class NetworkEntry {
             'aac',
             'ogg',
             'opus',
+            'ape',
+            'wv',
+            'mpc',
             'wav',
             'aiff',
             'aif',
+            'aifc',
+            // Retain this existing extension for direct playback compatibility.
             'alac',
           }.contains(extension));
 }
@@ -1466,6 +1472,9 @@ class NetworkStorageService {
             HttpHeaders.contentLengthHeader,
             HttpHeaders.contentRangeHeader,
             HttpHeaders.acceptRangesHeader,
+            HttpHeaders.contentEncodingHeader,
+            HttpHeaders.etagHeader,
+            HttpHeaders.lastModifiedHeader,
           ])
             header: ?response.headers.value(header),
         },
@@ -1542,11 +1551,32 @@ class NetworkStorageService {
           final size = int.tryParse(
             head.headers.value(HttpHeaders.contentLengthHeader) ?? '',
           );
-          final encoding = head.headers.value(
+          final headEncoding = head.headers.value(
             HttpHeaders.contentEncodingHeader,
           );
+          final getEncoding =
+              read.headers[HttpHeaders.contentEncodingHeader];
+          final headEtag = head.headers.value(HttpHeaders.etagHeader);
+          final getEtag = read.headers[HttpHeaders.etagHeader];
+          final headModified = head.headers.value(
+            HttpHeaders.lastModifiedHeader,
+          );
+          final getModified = read.headers[HttpHeaders.lastModifiedHeader];
+          // The HEAD probe describes the same representation only when it
+          // does not contradict validators or content encoding on the open GET.
+          final identityEncoding =
+              (headEncoding == null ||
+                  headEncoding.toLowerCase() == 'identity') &&
+              (getEncoding == null ||
+                  getEncoding.toLowerCase() == 'identity');
+          final validatorsMatch =
+              (getEtag == null || headEtag == null || getEtag == headEtag) &&
+              (getModified == null ||
+                  headModified == null ||
+                  getModified == headModified);
           if (head.statusCode == HttpStatus.ok &&
-              (encoding == null || encoding.toLowerCase() == 'identity') &&
+              identityEncoding &&
+              validatorsMatch &&
               size != null &&
               size > 0) {
             length = size;
@@ -1702,7 +1732,10 @@ String networkContentType(String name) =>
       'aac' => 'audio/aac',
       'ogg' || 'opus' => 'audio/ogg',
       'wav' => 'audio/wav',
-      'aif' || 'aiff' => 'audio/aiff',
+      'aif' || 'aiff' || 'aifc' => 'audio/aiff',
+      'ape' => 'audio/ape',
+      'wv' => 'audio/wavpack',
+      'mpc' => 'audio/musepack',
       'jpg' || 'jpeg' => 'image/jpeg',
       'png' => 'image/png',
       _ => 'application/octet-stream',

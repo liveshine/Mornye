@@ -41,6 +41,8 @@ import 'package:mornye/services/music_playback_deck.dart';
 import 'package:mornye/services/network_storage_service.dart'
     show subsonicSongIdFromPath;
 import 'package:mornye/services/playback_deck.dart';
+import 'package:mornye/services/playback_metadata.dart'
+    show playbackDisplayMetadata;
 import 'package:mornye/services/queue_dedup.dart';
 import 'package:mornye/services/switching_playback_deck.dart';
 import 'package:mornye/services/automix_analysis.dart';
@@ -3099,10 +3101,17 @@ class MusicPlayerHandler extends BaseAudioHandler
     try {
       final metadata = await _dependencies.readNetworkMetadata(media.source);
       if (!_isCurrentPlayRequest(generation, media)) return;
-      final cover = await _covers.readTagCover(
-        media,
-        metadata['cover_path'] as String?,
-      );
+      // A broken/missing cover must not prevent the song's other tags from
+      // reaching Now Playing and Lyrics.
+      Uri? cover;
+      try {
+        cover = await _covers.readTagCover(
+          media,
+          metadata['cover_path'] as String?,
+        );
+      } catch (error) {
+        _log.w('Network cover unavailable; keeping fallback artwork: $error');
+      }
       if (!_isCurrentPlayRequest(generation, media)) return;
       final current = mediaItem.value;
       if (current == null) return;
@@ -3111,13 +3120,20 @@ class MusicPlayerHandler extends BaseAudioHandler
         return value.isEmpty ? fallback : value;
       }
 
+      final displayMetadata = playbackDisplayMetadata(metadata);
+      final durationSeconds = readPositiveInt(metadata['duration']);
+      final duration = durationSeconds == null
+          ? current.duration ?? media.duration
+          : Duration(seconds: durationSeconds);
       final updated = current.copyWith(
         title: text('title', current.title),
         artist: text('artist', current.artist ?? ''),
         album: text('album', current.album ?? ''),
+        duration: duration,
         artUri: cover ?? current.artUri,
         extras: {
           ...?current.extras,
+          if (displayMetadata.isNotEmpty) 'displayMetadata': displayMetadata,
           for (final key in ['bit_depth', 'sample_rate', 'bitrate', 'format'])
             if (metadata[key] != null) key: metadata[key],
         },
@@ -3128,6 +3144,12 @@ class MusicPlayerHandler extends BaseAudioHandler
         'title': updated.title,
         'artist': updated.artist,
         'album': updated.album,
+        'durationMs': duration?.inMilliseconds,
+        'displayMetadata': {
+          ...media.displayMetadata,
+          ...displayMetadata,
+        },
+        'genre': metadata['genre'] ?? media.genre,
         'bitDepth': metadata['bit_depth'] ?? media.bitDepth,
         'sampleRate': metadata['sample_rate'] ?? media.sampleRate,
         'bitrate': metadata['bitrate'] ?? media.bitrate,

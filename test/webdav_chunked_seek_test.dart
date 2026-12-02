@@ -12,14 +12,20 @@ void main() {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     var headCount = 0;
+    var mismatchHeadEtag = false;
     final ranges = <String?>[];
     server.listen((request) async {
       final response = request.response;
       response.headers.contentType = ContentType('audio', 'mpeg');
       if (request.method == 'HEAD') {
         headCount++;
+        response.headers.set(
+          HttpHeaders.etagHeader,
+          mismatchHeadEtag ? '"v2"' : '"v1"',
+        );
         response.contentLength = data.length;
       } else {
+        response.headers.set(HttpHeaders.etagHeader, '"v1"');
         ranges.add(request.headers.value(HttpHeaders.rangeHeader));
         // Deliberately ignore Range and do not advertise Content-Length.
         response.bufferOutput = false;
@@ -90,5 +96,21 @@ void main() {
 
     expect(headCount, 5);
     expect(ranges, [null, 'bytes=10-15', 'bytes=20-', 'bytes=-4', 'bytes=32-']);
+
+    // The file may change between GET and HEAD. Never advertise a partial
+    // response using a size from a different representation.
+    mismatchHeadEtag = true;
+    final changed = await client.getUrl(url);
+    changed.headers.set(HttpHeaders.rangeHeader, 'bytes=10-15');
+    final changedResponse = await changed.close();
+    expect(changedResponse.statusCode, HttpStatus.ok);
+    expect(changedResponse.headers.value(HttpHeaders.contentRangeHeader), isNull);
+    expect(changedResponse.headers.value(HttpHeaders.acceptRangesHeader), isNull);
+    expect(changedResponse.contentLength, -1);
+    expect(
+      await changedResponse.expand((chunk) => chunk).toList(),
+      data,
+    );
+    expect(headCount, 6);
   });
 }
