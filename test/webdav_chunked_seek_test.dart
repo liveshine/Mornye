@@ -122,6 +122,6 @@ void main() {
       expect(changedResponse.contentLength, -1);
       expect(await changedResponse.expand((chunk) => chunk).toList(), data);
       expect(headCount, 6);
-      });
+    });
   }
 }
