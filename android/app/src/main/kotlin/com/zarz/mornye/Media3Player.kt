@@ -23,6 +23,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.RenderersFactory
@@ -138,7 +139,9 @@ private class Media3AudioRenderer(
      * decoder prevents the software renderer from ever being selected.
      */
     override fun supportsFormat(mediaCodecSelector: MediaCodecSelector, format: Format): Int {
-        if (format.sampleMimeType == MimeTypes.AUDIO_OPUS) {
+        if (format.sampleMimeType == MimeTypes.AUDIO_OPUS &&
+            FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_OPUS)
+        ) {
             return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_TYPE)
         }
         return super.supportsFormat(mediaCodecSelector, format)
