@@ -380,14 +380,16 @@ class NetworkLibraryScanner {
                 } catch (_) {}
               }
               await checkpoint();
+              final retryMetadata =
+                  metadataFromFilename ||
+                  (cover != null && cover.isNotEmpty && coverPath == null);
               final row = networkLibraryRow(trackSource, entry, tags)
                 ..['id'] = id
                 ..['coverPath'] = coverPath
                 ..['metadataFromFilename'] = metadataFromFilename
                 // Retry filename-only rows on the next scan so newly
                 // available tags are picked up without forcing a full scan.
-                ..['networkFileVersion'] = metadataFromFilename ||
-                        (cover != null && cover.isNotEmpty && coverPath == null)
+                ..['networkFileVersion'] = retryMetadata
                     ? null
                     : next.candidate.version;
               encodedRow = '${jsonEncode(row)}\n';
