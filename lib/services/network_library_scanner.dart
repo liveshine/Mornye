@@ -155,9 +155,6 @@ class NetworkLibraryScanner {
         onProgress: onProgress,
       );
     }
-    if (connection.protocol == NetworkProtocol.http) {
-      throw const FormatException('Library folders require SMB or WebDAV');
-    }
     final root = networkPath(uri.pathSegments.join('/'));
     if (root.isNotEmpty && !root.endsWith('/')) {
       throw const FormatException('Expected a network folder');
@@ -194,9 +191,12 @@ class NetworkLibraryScanner {
     final pending = <String>[root];
     final visited = <String>{};
     // Leave room for playback and avoid saturating a small NAS/router.
+    // Keep a small bounded pipeline for network I/O. HTTP/WebDAV are
+    // request-based and benefit from one extra in-flight metadata read;
+    // SMB stays lower to avoid overloading slower NAS implementations.
     final concurrency =
         _metadataConcurrency ??
-        (connection.protocol == NetworkProtocol.smb ? 2 : 3);
+        (connection.protocol == NetworkProtocol.smb ? 2 : 4);
     final metadata = _readMetadata == null
         ? NetworkMetadataService(
             storage: _storage,

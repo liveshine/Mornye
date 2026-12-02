@@ -14,16 +14,23 @@ import 'package:mornye/utils/logger.dart';
 import 'support/network_scan_output.dart';
 
 class _Storage extends NetworkStorageService {
-  _Storage(this.tree, {this.failedFolder});
+  _Storage(
+    this.tree, {
+    this.failedFolder,
+    this.protocol = NetworkProtocol.webdav,
+  });
   final Map<String, List<NetworkEntry>> tree;
   final String? failedFolder;
+  final NetworkProtocol protocol;
 
   @override
   Future<NetworkConnection> connection(String id) async => NetworkConnection(
     id: id,
     name: 'NAS',
-    protocol: NetworkProtocol.webdav,
-    address: 'https://nas.test/music/',
+    protocol: protocol,
+    address: protocol == NetworkProtocol.http
+        ? 'https://nas.test/music/'
+        : 'https://nas.test/music/',
     username: 'private-user',
     password: 'private-password',
   );
@@ -786,6 +793,46 @@ void main() {
       expect(scan.errorCount, 0);
       expect(scan.preserveMissingPaths, isEmpty);
       expect((await scan.rows().toList()).single['trackName'], 'Music');
+    },
+  );
+
+  test(
+    'HTTP network folders scan recursively without requiring a library import',
+    () async {
+      final storage = _Storage(
+        {
+          '': [
+            const NetworkEntry('Album/', 'Album', directory: true),
+            const NetworkEntry('root.flac', 'root.flac'),
+          ],
+          'Album/': [
+            const NetworkEntry('Album/inside.opus', 'inside.opus'),
+          ],
+        },
+        protocol: NetworkProtocol.http,
+      );
+      final reads = <String>[];
+      final scan = await scanner(storage, (source) async {
+        reads.add(source);
+        return {
+          'title': source.endsWith('root.flac') ? 'Root track' : 'Nested track',
+          'artist': 'Network artist',
+        };
+      }).scan(
+        NetworkStorageService.source('nas', ''),
+        checkpoint: () async {},
+        onProgress: (_, _, _) {},
+      );
+
+      final rows = await scan.rows().toList();
+      expect(scan.expectedCount, 2);
+      expect(scan.errorCount, 0);
+      expect(reads, hasLength(2));
+      expect(
+        rows.map((row) => row['trackName']).toSet(),
+        {'Root track', 'Nested track'},
+      );
+      expect(rows.every((row) => row['artistName'] == 'Network artist'), isTrue);
     },
   );
 

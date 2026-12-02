@@ -14,9 +14,12 @@ class _Storage extends NetworkStorageService {
     id: id,
     name: 'NAS fixture',
     protocol: protocol,
-    address: protocol == NetworkProtocol.smb
-        ? 'smb://nas.test/music/'
-        : 'https://nas.test/music/',
+    address: switch (protocol) {
+      NetworkProtocol.smb => 'smb://nas.test/music/',
+      NetworkProtocol.http => 'https://nas.test/music/',
+      NetworkProtocol.webdav => 'https://nas.test/music/',
+      NetworkProtocol.subsonic => 'https://nas.test/music/',
+    },
   );
   @override
   Future<List<NetworkEntry>> list(
@@ -28,7 +31,11 @@ class _Storage extends NetworkStorageService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  for (final protocol in [NetworkProtocol.webdav, NetworkProtocol.smb]) {
+  for (final protocol in [
+    NetworkProtocol.webdav,
+    NetworkProtocol.http,
+    NetworkProtocol.smb,
+  ]) {
     test('scan latency and results for ${protocol.name}', () async {
       final directory = await Directory.systemTemp.createTemp('scan-latency-');
       addTearDown(() => directory.delete(recursive: true));
@@ -79,6 +86,7 @@ void main() {
       );
       expect(rows.map((row) => row['id']).toSet(), hasLength(48));
       expect(active, 0);
+      expect(maximum, protocol == NetworkProtocol.smb ? 2 : 4);
       // This is a controlled channel-latency measurement, not a NAS benchmark.
       stdout.writeln(
         jsonEncode({

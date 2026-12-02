@@ -575,7 +575,8 @@ void main() {
         final controller = controllerFor(
           (item) async {
             requested.add(item.title);
-            return ++attempt == 1 ? '' : '[00:01.00]Network lyrics';
+            if (++attempt == 1) return '';
+            return '[00:01.00]Network lyrics';
           },
           save: (source, _) async => saves.add(source),
         );
