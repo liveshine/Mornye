@@ -198,7 +198,9 @@ class PlayerMetadataController extends ChangeNotifier {
       (_item?.artist?.trim().isNotEmpty ?? false);
 
   /// Displays fetched lyrics and embeds them in the original audio file.
-  Future<void> searchOnline() async {
+  Future<void> searchOnline() => _searchOnline(save: true);
+
+  Future<void> _searchOnline({required bool save}) async {
     final item = _item;
     if (_disposed ||
         item == null ||
@@ -241,7 +243,7 @@ class PlayerMetadataController extends ChangeNotifier {
       _setFileLyrics(parsed, raw);
     }
     notifyListeners();
-    if (parsed.isEmpty) return;
+    if (parsed.isEmpty || !save) return;
 
     _savingLyricsSources.add(source);
     try {
@@ -557,6 +559,15 @@ class PlayerMetadataController extends ChangeNotifier {
       lrc == null ? fileMetadata : {...fileMetadata, 'lyrics': lrc},
     );
     if (pending != null) await pending;
+
+    // Network libraries commonly have no embedded or sidecar lyrics. Fetch
+    // a timed provider result in the background so opening the song does not
+    // wait for a search and the read-only network file is never rewritten.
+    if (source.startsWith('network://') &&
+        _lyrics.isEmpty &&
+        canSearchOnline) {
+      unawaited(_searchOnline(save: false));
+    }
   }
 
   /// The `.lrc` file's lyrics, or null when the song has no such file, it
