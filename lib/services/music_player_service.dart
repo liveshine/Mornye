@@ -2604,10 +2604,15 @@ class MusicPlayerHandler extends BaseAudioHandler
     PlaybackClip? clip,
   }) async {
     final file = audio ?? media;
-    if (_player case final Media3EngineDeck deck) {
-      deck.rememberDolbyFormat(path, file.format);
+    if (_player case final ClipPlaybackDeck clipDeck) {
+      clipDeck.clip = clip;
+      // The music player is always wrapped by ClipPlaybackDeck. Pass codec
+      // metadata through that wrapper so extensionless stream/SAF sources can
+      // still be routed to the correct native decoder.
+      if (clipDeck.inner case final Media3EngineDeck deck) {
+        deck.rememberMedia3Format(path, file.format);
+      }
     }
-    if (_player case final ClipPlaybackDeck deck) deck.clip = clip;
     // AudioPlayer.play combines prepare/seek/resume without a cancellation
     // boundary. A late prepare from an old request could resume the wrong
     // source. Serialize preparation and recheck before making it audible.

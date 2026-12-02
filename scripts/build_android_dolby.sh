@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Build the audio-only Media3 FFmpeg renderer. Its private static libraries
-# must not resolve symbols from FFmpegKit, which uses a different FFmpeg ABI.
+# Build the audio-only Media3 FFmpeg renderer with Opus and Dolby decoding.
+# Its private static libraries must not resolve symbols from FFmpegKit, which
+# uses a different FFmpeg ABI.
 set -euo pipefail
 
 output=$1
@@ -63,7 +64,7 @@ for abi in "$@"; do
         --strip="$bin/llvm-strip" --disable-everything --disable-autodetect --disable-programs \
         --disable-doc --disable-network --disable-avformat --disable-avdevice --disable-avfilter \
         --disable-swscale --disable-debug --enable-small --enable-pic --enable-swresample \
-        --enable-decoder=ac3,eac3,ac4 --extra-cflags="-fvisibility=hidden -ffunction-sections -fdata-sections"
+        --enable-decoder=ac3,eac3,ac4,opus --extra-cflags="-fvisibility=hidden -ffunction-sections -fdata-sections"
     make -s -j4
     "$bin/${target}24-clang++" -std=c++17 -Os -fvisibility=hidden -shared -static-libstdc++ \
         -idirafter . -idirafter "$source_dir" "$work/ffmpeg_jni.cc" \

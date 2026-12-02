@@ -16,16 +16,19 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.RendererCapabilities
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
@@ -128,6 +131,21 @@ private class Media3AudioRenderer(
 ) : MediaCodecAudioRenderer(context, MediaCodecSelector.DEFAULT, handler, listener, sink) {
     /** The mode the running decoder was configured with; playback thread only. */
     private var decoding16Bit: Boolean? = null
+
+    /**
+     * Opus always uses the bundled FFmpeg decoder. Some Android devices expose
+     * MediaCodec Opus decoders that accept the format but behave inconsistently
+     * with Ogg/network sources and seeking; leaving Opus to that first-choice
+     * decoder prevents the software renderer from ever being selected.
+     */
+    override fun supportsFormat(mediaCodecSelector: MediaCodecSelector, format: Format): Int {
+        if (format.sampleMimeType == MimeTypes.AUDIO_OPUS &&
+            FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_OPUS)
+        ) {
+            return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_TYPE)
+        }
+        return super.supportsFormat(mediaCodecSelector, format)
+    }
 
     override fun getPositionUs(): Long {
         clock.readAtMs = SystemClock.elapsedRealtime()
