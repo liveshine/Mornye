@@ -356,8 +356,7 @@ class NetworkLibraryScanner {
               if (tags['error'] != null) {
                 throw StateError(tags['error'].toString());
               }
-              final metadataFromFilename =
-                  tags['metadataFromFilename'] == true;
+              final metadataFromFilename = tags['metadataFromFilename'] == true;
               if (metadataFromFilename) {
                 _log.w(
                   'Network tags unavailable; indexing filename fallback '
