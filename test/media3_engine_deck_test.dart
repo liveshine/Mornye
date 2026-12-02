@@ -211,7 +211,7 @@ void main() {
       deck.rememberMedia3Format(stream, 'ec-3');
       await deck.setNetworkSource(stream);
       expect(deck.activeDeck, same(media3.last));
-      deck.rememberDolbyFormat(stream, 'aac');
+      deck.rememberMedia3Format(stream, 'aac');
       await deck.setNetworkSource(stream);
       expect(deck.activeDeck, same(audioplayers));
       await deck.setFileSource('/normal.flac');
