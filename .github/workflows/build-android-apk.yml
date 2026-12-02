@@ -1,4 +1,5 @@
 name: Build Android Test APK
+# Trigger build for the latest network streaming and scanner fixes.
 
 on:
   workflow_dispatch:
