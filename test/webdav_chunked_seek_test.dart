@@ -7,7 +7,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
 
-  test('chunked WebDAV GET can seek using the HEAD size', () async {
+  for (final protocol in [NetworkProtocol.webdav, NetworkProtocol.http]) {
+    test('chunked ${protocol.name} GET can seek using the HEAD size', () async {
     final data = List<int>.generate(32, (i) => i);
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
@@ -44,9 +45,9 @@ void main() {
     );
     addTearDown(storage.dispose);
     final connection = NetworkConnection(
-      id: 'chunked-dav',
-      name: 'Chunked WebDAV',
-      protocol: NetworkProtocol.webdav,
+      id: 'chunked-${protocol.name}',
+      name: 'Chunked ${protocol.name}',
+      protocol: protocol,
       address: 'http://127.0.0.1:${server.port}/music/',
     );
     await storage.save(connection);
@@ -115,5 +116,6 @@ void main() {
     expect(changedResponse.contentLength, -1);
     expect(await changedResponse.expand((chunk) => chunk).toList(), data);
     expect(headCount, 6);
-  });
+    });
+  }
 }
