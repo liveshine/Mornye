@@ -56,9 +56,16 @@ Versions 4.9.7 to 5.4.0 have their notes on the
 - **Top Picks Banners** are soft folds of colour that move slowly.
 - **Tidier Settings, Messages and Search**: Rows line up, counts and dates follow the app language, and a failed search offers *Retry*.
 - **Faster**: Folder scans, the Hi-Res check, Home and the widget take less work.
+- **Clearer Logs**: With *Detailed Logging* on, the log names each automatic pause and play, the media buttons you press and what a DLNA TV did.
 
 ### Fixed
 
+- **Crash When Coming Back to the App** on some Android phones.
+- **USB DAC Paused and Played by Itself** with the *Direct USB driver* and *Play when headphones or a car connect* on.
+- **Casting Stopped at a Song the Receiver Refused**: The next song now plays.
+- **DLNA TVs**: Playback no longer gets stuck when a TV never starts a song or pauses itself at its end, a song stopped on the TV shows as paused, a busy or slow TV keeps the session, and stricter TVs accept songs from the phone.
+- **Holding Play/Pause** on headphones or a DAC no longer toggles again and again.
+- **Direct USB Hung on Stop** when a DAC stopped answering.
 - **Bluetooth Play Button Did Not Resume** on some Android phones.
 - **Direct USB Paused by Itself** a second after a song started on some phones.
 - **Lyrics Behind the Song on the New Playback Engine** on Android.

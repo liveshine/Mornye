@@ -27,11 +27,12 @@ import 'package:mornye/services/playback_normalization.dart';
 import 'package:mornye/services/playback_automation.dart';
 import 'package:mornye/services/playback_session_writer.dart';
 import 'package:mornye/services/content_uri_playback_cache.dart';
+import 'package:mornye/services/direct_usb_handover.dart';
 import 'package:mornye/services/file_access_check.dart';
 import 'package:mornye/services/avplayer_formats.dart';
 import 'package:mornye/services/cast_output.dart';
 import 'package:mornye/services/cast_playback_deck.dart'
-    show CastUnsupportedMedia;
+    show CastSongRefused, CastUnsupportedMedia;
 import 'package:mornye/services/cover_store.dart';
 import 'package:mornye/services/music_player_runtime.dart';
 import 'package:mornye/services/media3_playback_deck.dart'
@@ -277,6 +278,7 @@ class MusicPlayerHandler extends BaseAudioHandler
   bool _pausedByInterruption = false;
   bool _interruptionActive = false;
   int _usbFocusCheck = 0;
+  int _usbNoisyCheck = 0;
   int _callWait = 0;
   int _deniedFocusRetries = 0;
   bool _userPaused = false;
@@ -464,6 +466,8 @@ class MusicPlayerHandler extends BaseAudioHandler
       play: play,
       onError: (error) => _log.w('Automatic playback failed: $error'),
       onMutedPause: _runtime.notifyMutedPlayback,
+      usbHandover: () => directUsbHandover.active,
+      log: _log.i,
     );
     _autoMix = _MusicAutoMix(
       this,
@@ -1051,6 +1055,11 @@ class MusicPlayerHandler extends BaseAudioHandler
           final wasPlaying =
               _player.state == PlaybackDeckState.playing ||
               playbackState.value.playing;
+          // The same report can arrive while a song load takes the DAC.
+          if (directUsbHandover.holds) {
+            unawaited(_noisyWhileUsbOpens(wasPlaying: wasPlaying));
+            return;
+          }
           _pausedByInterruption = false;
           unawaited(
             _pauseForFocusLoss(reason: 'becoming noisy', noisy: wasPlaying),
@@ -1153,6 +1162,31 @@ class MusicPlayerHandler extends BaseAudioHandler
       _player.state == PlaybackDeckState.playing &&
       usbAudioStatus.value.driver == 'usb_direct' &&
       usbAudioStatus.value.reason == 'active';
+
+  /// An unplug report while a Direct USB load takes the DAC counts only if
+  /// the load ends without Direct USB holding it (the DAC really left).
+  Future<void> _noisyWhileUsbOpens({required bool wasPlaying}) async {
+    final generation = _playRequestGeneration;
+    final check = ++_usbNoisyCheck;
+    _log.i('Becoming noisy deferred: Direct USB is taking the DAC');
+    // Two minutes covers the minute a load can wait for USB access.
+    for (var tick = 0; tick < 1200; tick++) {
+      if (!directUsbHandover.holds) break;
+      if (_player.isDirect) {
+        _log.i('Becoming noisy ignored: Direct USB took the DAC');
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (_disposed ||
+          check != _usbNoisyCheck ||
+          generation != _playRequestGeneration) {
+        return;
+      }
+    }
+    if (directUsbHandover.holds) return;
+    _pausedByInterruption = false;
+    await _pauseForFocusLoss(reason: 'becoming noisy', noisy: wasPlaying);
+  }
 
   /// Keeps playing through a lost focus, unless a call takes it. A call can
   /// set its mode just after taking focus, so it is asked again a second on.
@@ -2995,6 +3029,9 @@ class MusicPlayerHandler extends BaseAudioHandler
         return;
       }
       if (!_isCurrentPlayRequest(generation, media)) return;
+      if (_cast.skipRefused(media, e, generation, startPaused: startPaused)) {
+        return;
+      }
       _reportPlaybackError(_player, e, stackTrace);
     } finally {
       if (playbackLease != null) {
@@ -3391,6 +3428,7 @@ class MusicPlayerHandler extends BaseAudioHandler
 
   @override
   Future<void> click([MediaButton button = MediaButton.media]) async {
+    _log.i('Media button: ${button.name}');
     switch (button) {
       case MediaButton.media:
         if (playbackState.value.playing) {
@@ -3424,6 +3462,9 @@ class MusicPlayerHandler extends BaseAudioHandler
     unawaited(_runtime.taste.flush());
     unawaited(_runtime.ranker.flush());
     final generation = ++_playRequestGeneration;
+    if (_switchingGeneration != 0) {
+      _log.i('Song load cancelled by a pause: ${mediaItem.value?.title}');
+    }
     _switchingGeneration = 0;
     _userPaused = true;
     if (_currentKind.isLive) _livePausedAt = _positionClock.elapsed;
