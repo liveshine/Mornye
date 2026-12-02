@@ -3110,9 +3110,7 @@ class MusicPlayerHandler extends BaseAudioHandler
           metadata['cover_path'] as String?,
         );
       } catch (error) {
-        _log.w(
-          'Network cover unavailable; keeping fallback artwork: $error',
-        );
+        _log.w('Network cover unavailable; keeping fallback artwork: $error');
       }
       if (!_isCurrentPlayRequest(generation, media)) return;
       final current = mediaItem.value;
@@ -3147,10 +3145,7 @@ class MusicPlayerHandler extends BaseAudioHandler
         'artist': updated.artist,
         'album': updated.album,
         'durationMs': duration?.inMilliseconds,
-        'displayMetadata': {
-          ...media.displayMetadata,
-          ...displayMetadata,
-        },
+        'displayMetadata': {...media.displayMetadata, ...displayMetadata},
         'genre': metadata['genre'] ?? media.genre,
         'bitDepth': metadata['bit_depth'] ?? media.bitDepth,
         'sampleRate': metadata['sample_rate'] ?? media.sampleRate,

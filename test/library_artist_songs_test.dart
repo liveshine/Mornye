@@ -171,8 +171,8 @@ void main() {
         includeLocal: true,
         creditedArtist: 'Ana',
       );
-      // The database matches the artist tag as text.
-      expect([for (final song in found) song.id], contains('dl_d4'));
+      // The query matches whole artist credits, so "Ana" does not include "Anabel".
+      expect([for (final song in found) song.id], isNot(contains('dl_d4')));
       expect(await _songIds('Ana'), isNot(contains('dl_d4')));
     },
   );
@@ -242,10 +242,10 @@ void main() {
           (a) => a['artist_key'] == 'café nova',
         );
         expect(entry['artist_name'], name);
-        expect(entry['track_count'], 2);
+        expect(entry['track_count'], 4);
         expect(
           artists.map((a) => a['artist_key']),
-          containsAll(['cafe nova', 'café-nova', 'café nova & sol']),
+          containsAll(['cafe nova', 'café-nova', 'sol', 'guest']),
         );
         final page = await library.getQueueArtistPage(
           const QueueLibraryDbQuery(searchQuery: lookup, limit: 1),
@@ -259,14 +259,14 @@ void main() {
         );
         final found = hits.singleWhere((a) => a.id == 'café nova');
         expect(found.title, name);
-        expect(found.trackCount, 2);
+        expect(found.trackCount, 4);
         final typoHits = await library.searchLibrary(
           query: 'Cafe\u0301  Nvoa',
           kind: LibrarySearchKind.artists,
           includeLocal: true,
           typosOnly: true,
         );
-        expect(typoHits.singleWhere((a) => a.id == 'café nova').trackCount, 2);
+        expect(typoHits.singleWhere((a) => a.id == 'café nova').trackCount, 4);
         final albums = await library.getQueueAlbumPage(
           const QueueLibraryDbQuery(
             albumArtist: lookup,
